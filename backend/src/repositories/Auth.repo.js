@@ -12,13 +12,114 @@ export const activateUserByVerificationToken = async (tokenHash) => {
         }
         const userId = result.rows[0].user_id;
         const userResult = await client.query(`UPDATE users SET account_status = 'active' WHERE id = $1 AND account_status = 'pending' RETURNING id;`, [userId]);
-        if(userResult.rowCount===0){
+        if (userResult.rowCount === 0) {
             await client.query("ROLLBACK");
             return null;
         }
-        
+
         await client.query("COMMIT");
         return userId;
+
+    } catch (error) {
+        await client.query("ROLLBACK");
+        throw error;
+
+    } finally {
+        client.release();
+    }
+};
+
+export const findPendingUserByEmail = async (email) => {
+    const result = await pool.query(`SELECT id FROM users WHERE LOWER(email) = LOWER($1) AND account_status = 'pending' `, [email]);
+    return result.rows[0];
+};
+
+
+export const findLatestVerificationTokenByUserId = async (userId) => {
+    const result = await pool.query(
+        `SELECT created_at
+         FROM auth_tokens
+         WHERE user_id = $1
+           AND token_type = 'email_verification'
+         ORDER BY created_at DESC
+         LIMIT 1`,
+        [userId]
+    );
+
+    return result.rows[0];
+};
+
+
+
+export const replaceEmailVerificationToken = async ({
+    userId,
+    newTokenHash
+}) => {
+    const client = await pool.connect();
+
+    try {
+        await client.query("BEGIN");
+
+        // STEP 1: Lock the pending user
+        const userResult = await client.query(
+            `SELECT id
+             FROM users
+             WHERE id = $1
+               AND account_status = 'pending'
+             FOR UPDATE`,
+            [userId]
+        );
+
+        if (userResult.rowCount === 0) {
+            await client.query("ROLLBACK");
+            return { status: "not_pending" };
+        }
+
+        // STEP 2: Check the 60-second cooldown in PostgreSQL
+        const latestResult = await client.query(
+            `SELECT
+                (created_at > LOCALTIMESTAMP - INTERVAL '60 seconds')
+                AS cooldown_active
+             FROM auth_tokens
+             WHERE user_id = $1
+               AND token_type = 'email_verification'
+             ORDER BY created_at DESC
+             LIMIT 1`,
+            [userId]
+        );
+
+        const latestToken = latestResult.rows[0];
+
+        // STEP 3: Stop if cooldown is active
+        if (latestToken?.cooldown_active) {
+            await client.query("ROLLBACK");
+            return { status: "cooldown" };
+        }
+
+        // STEP 4: Invalidate previous unused tokens
+        await client.query(
+            `UPDATE auth_tokens
+             SET used_at = NOW()
+             WHERE user_id = $1
+               AND token_type = 'email_verification'
+               AND used_at IS NULL`,
+            [userId]
+        );
+
+        // STEP 5: Insert new token with a 2-hour expiry
+        await client.query(
+            `INSERT INTO auth_tokens
+                (user_id, token_hash, token_type, expires_at)
+             VALUES
+                ($1, $2, 'email_verification',
+                 NOW() + INTERVAL '2 hours')`,
+            [userId, newTokenHash]
+        );
+
+        // STEP 6: Commit the transaction
+        await client.query("COMMIT");
+
+        return { status: "replaced" };
 
     } catch (error) {
         await client.query("ROLLBACK");

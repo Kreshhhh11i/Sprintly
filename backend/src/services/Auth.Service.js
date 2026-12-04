@@ -1,4 +1,4 @@
-import { registerSchema, verifyEmailSchema } from "../validators/auth.schema.js";
+import { registerSchema, resendVerificationSchema, verifyEmailSchema } from "../validators/auth.schema.js";
 import {
     findUserByEmail,
     createUserRegistration
@@ -7,7 +7,7 @@ import ApiError from "../utils/ApiError.js";
 import { hashPassword } from "../utils/hash.js";
 import { generateRandomToken, hashToken } from "./Token.Service.js";
 import { sendVerificationEmail } from "./Email.Service.js";
-import { activateUserByVerificationToken } from "../repositories/Auth.repo.js";
+import { activateUserByVerificationToken, findPendingUserByEmail, replaceEmailVerificationToken } from "../repositories/Auth.repo.js";
 
 export const registerUserService = async (input) => {
 
@@ -27,9 +27,6 @@ export const registerUserService = async (input) => {
     const passwordHash = await hashPassword(password);
     const rawToken = generateRandomToken();
     const verificationTokenHash = hashToken(rawToken);
-    const verificationExpiresAt = new Date(
-        Date.now() + 2 * 60 * 60 * 1000
-    );
 
     let newUser;
 
@@ -39,7 +36,7 @@ export const registerUserService = async (input) => {
             email,
             passwordHash,
             verificationTokenHash,
-            verificationExpiresAt
+
         });
 
     } catch (error) {
@@ -76,10 +73,10 @@ export const verifyEmailService = async (input) => {
 
     const result = verifyEmailSchema.safeParse(input);
     if (!result.success) {
-       throw new ApiError(400, "Invalid verification token");
+        throw new ApiError(400, "Invalid verification token");
     }
     const token = result.data.token;
-   const tokenHash = hashToken(token);
+    const tokenHash = hashToken(token);
     const dbResult = await activateUserByVerificationToken(tokenHash);
     if (!dbResult) {
         throw new ApiError(400, "Invalid or expired verification token")
@@ -87,4 +84,59 @@ export const verifyEmailService = async (input) => {
     return {
         message: "Email verified successfully"
     }
+};
+
+export const resendVerificationEmailService = async (input) => {
+
+    // 1. Validate email
+    const result = resendVerificationSchema.safeParse(input);
+
+    if (!result.success) {
+        throw new ApiError(400, "Invalid email address");
+    }
+
+    const { email } = result.data;
+
+    const message =
+        "If your account requires verification, we'll send you an email.";
+
+    // 2. Find pending user
+    const pendingUser = await findPendingUserByEmail(email);
+
+    if (!pendingUser) {
+        return { message };
+    }
+
+    // 3. Generate a new verification token
+    const rawToken = generateRandomToken();
+
+    // 4. Hash the token
+    const tokenHash = hashToken(rawToken);
+
+    // 5. Set token expiry to 2 hours
+
+    // 6. Check cooldown and replace old token
+    const replaceResult = await replaceEmailVerificationToken({
+        userId: pendingUser.id,
+        newTokenHash: tokenHash,
+    });
+    console.log("Resend repository status:", replaceResult.status);
+
+    // 7. Stop if token replacement wasn't allowed
+    if (replaceResult.status !== "replaced") {
+        return { message };
+    }
+
+    // 8. Send the verification email
+try {
+    const info = await sendVerificationEmail(email, rawToken);
+
+    console.log("SMTP message accepted:", info.messageId);
+
+} catch (error) {
+    console.error("SMTP error:", error.message);
+}
+
+    // 9. Return a generic response
+    return { message };
 };

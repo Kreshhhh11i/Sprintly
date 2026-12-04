@@ -21,3 +21,10 @@ export const verifyEmailSchema = z.object({
         "Invalid verification token format"
     ),
 });
+
+export const resendVerificationSchema = z.object({
+    email: z.string()
+        .trim()
+        .toLowerCase()
+        .pipe(z.email())
+});

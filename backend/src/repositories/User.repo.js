@@ -16,7 +16,6 @@ export const createUserRegistration = async ({
     email,
     passwordHash,
     verificationTokenHash,
-    verificationExpiresAt
 }) => {
 
     const client = await pool.connect();
@@ -44,7 +43,9 @@ export const createUserRegistration = async ({
             `INSERT INTO user_preferences (user_id) VALUES ($1)`,
             [userId]);
 
-        await client.query(`INSERT INTO auth_tokens (user_id,token_hash,token_type, expires_at) VALUES ($1,$2,$3,$4)`, [userId, verificationTokenHash, "email_verification", verificationExpiresAt]);
+        await client.query(
+            `INSERT INTO auth_tokens (user_id, token_hash, token_type, expires_at) VALUES ($1, $2, $3, NOW() + INTERVAL '2 hours')`,[userId, verificationTokenHash, "email_verification"]
+        );
 
         await client.query("COMMIT");
         return { id: userId };
