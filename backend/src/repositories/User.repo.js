@@ -58,3 +58,10 @@ export const createUserRegistration = async ({
         client.release();
     }
 };
+
+
+export const findUserForLoginByEmail = async (email) => {
+
+    const result = await pool.query(`SELECT  id, name,email,password_hash,account_status FROM users WHERE LOWER(email) = LOWER($1)`,[email]);
+    return result.rows[0]; 
+};

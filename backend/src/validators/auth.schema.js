@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { email, z } from "zod";
 
 export const registerSchema = z.object({
 
@@ -27,4 +27,14 @@ export const resendVerificationSchema = z.object({
         .trim()
         .toLowerCase()
         .pipe(z.email())
+});
+
+export const loginSchema = z.object({
+    email: z.string()
+        .trim()
+        .toLowerCase()
+        .pipe(z.email()),
+
+    password: z.string()
+        .min(1, "Password is required")
 });

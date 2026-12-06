@@ -1,10 +1,11 @@
-import { registerSchema, resendVerificationSchema, verifyEmailSchema } from "../validators/auth.schema.js";
+import { loginSchema, registerSchema, resendVerificationSchema, verifyEmailSchema } from "../validators/auth.schema.js";
 import {
     findUserByEmail,
-    createUserRegistration
+    createUserRegistration,
+    findUserForLoginByEmail
 } from "../repositories/User.repo.js";
 import ApiError from "../utils/ApiError.js";
-import { hashPassword } from "../utils/hash.js";
+import { comparePassword, hashPassword } from "../utils/hash.js";
 import { generateRandomToken, hashToken } from "./Token.Service.js";
 import { sendVerificationEmail } from "./Email.Service.js";
 import { activateUserByVerificationToken, findPendingUserByEmail, replaceEmailVerificationToken } from "../repositories/Auth.repo.js";
@@ -128,15 +129,45 @@ export const resendVerificationEmailService = async (input) => {
     }
 
     // 8. Send the verification email
-try {
-    const info = await sendVerificationEmail(email, rawToken);
+    try {
+        const info = await sendVerificationEmail(email, rawToken);
 
-    console.log("SMTP message accepted:", info.messageId);
+        console.log("SMTP message accepted:", info.messageId);
 
-} catch (error) {
-    console.error("SMTP error:", error.message);
-}
+    } catch (error) {
+        console.error("SMTP error:", error.message);
+    }
 
     // 9. Return a generic response
     return { message };
+};
+
+export const loginUserService = async (input) => {
+    const zodResult = loginSchema.safeParse(input);
+    if (!zodResult.success) {
+        throw new ApiError(400, "Invalid Login credentials");
+    }
+    const { email, password } = zodResult.data
+    const existingUser = await findUserForLoginByEmail(email);
+    if (!existingUser) {
+        throw new ApiError(401, "Invalid email or password")
+    }
+    const isMatch = await comparePassword(password, existingUser.password_hash);
+    if (!isMatch) {
+        throw ApiError(401, "Invalid email or password")
+    }
+    if (existingUser.account_status === "pending") {
+        throw new ApiError(
+            403,
+            "Please verify your email before logging in"
+        );
+    }
+    if (existingUser.account_status === "suspended") {
+        throw new ApiError(403, "Your account has been suspended");
+    }
+    return {
+        id: existingUser.id,
+        name: existingUser.name,
+        email: existingUser.email
+    };
 };
