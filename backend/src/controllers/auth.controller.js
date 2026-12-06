@@ -1,6 +1,6 @@
 
 import { success } from "zod";
-import { registerUserService, resendVerificationEmailService, verifyEmailService } from "../services/Auth.Service.js";
+import { loginUserService, registerUserService, resendVerificationEmailService, verifyEmailService } from "../services/Auth.Service.js";
 
 export const registerUserController = async (req, res) => {
     const result = await registerUserService(req.body);
@@ -31,4 +31,30 @@ export const resendVerificationEmailController = async (req, res) => {
         success: true,
         message: result.message
     });
+};
+
+
+export const loginUserController = async (req, res, next) => {
+    try {
+        const result = await loginUserService(req.body);
+        const cookieOptions = {
+            httpOnly: true,
+            secure: process.env.NODE_ENV === "production",
+            sameSite: "lax",
+            maxAge: 7 * 24 * 60 * 60 * 1000,
+            path: "/api/v1/auth"
+        };
+        res.cookie("refreshToken", result.refreshToken, cookieOptions);
+        return res.status(200).json({
+            success: true,
+            message: "Login successful",
+            data: {
+                user: result.user,
+                accessToken: result.accessToken
+            }
+        });
+
+    } catch (error) {
+        next(error);
+    }
 };

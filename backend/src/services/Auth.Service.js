@@ -9,6 +9,8 @@ import { comparePassword, hashPassword } from "../utils/hash.js";
 import { generateRandomToken, hashToken } from "./Token.Service.js";
 import { sendVerificationEmail } from "./Email.Service.js";
 import { activateUserByVerificationToken, findPendingUserByEmail, replaceEmailVerificationToken } from "../repositories/Auth.repo.js";
+import { generateAccessToken } from "../utils/jwt.js";
+import { createRefreshSession } from "../repositories/Sessions.repo.js";
 
 export const registerUserService = async (input) => {
 
@@ -154,7 +156,7 @@ export const loginUserService = async (input) => {
     }
     const isMatch = await comparePassword(password, existingUser.password_hash);
     if (!isMatch) {
-        throw ApiError(401, "Invalid email or password")
+        throw new ApiError(401, "Invalid email or password")
     }
     if (existingUser.account_status === "pending") {
         throw new ApiError(
@@ -165,9 +167,21 @@ export const loginUserService = async (input) => {
     if (existingUser.account_status === "suspended") {
         throw new ApiError(403, "Your account has been suspended");
     }
+    const jwtAccess = generateAccessToken(existingUser.id);
+    const refreshToken = generateRandomToken();
+    const refreshTokenHash = hashToken(refreshToken);
+    const sessionDB = await createRefreshSession({
+        userId: existingUser.id,
+        refreshTokenHash: refreshTokenHash
+    });
+
     return {
-        id: existingUser.id,
-        name: existingUser.name,
-        email: existingUser.email
+        user: {
+            id: existingUser.id,
+            name: existingUser.name,
+            email: existingUser.email
+        },
+        accessToken: jwtAccess,
+        refreshToken
     };
 };
