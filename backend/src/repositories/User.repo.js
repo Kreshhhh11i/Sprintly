@@ -44,7 +44,7 @@ export const createUserRegistration = async ({
             [userId]);
 
         await client.query(
-            `INSERT INTO auth_tokens (user_id, token_hash, token_type, expires_at) VALUES ($1, $2, $3, NOW() + INTERVAL '2 hours')`,[userId, verificationTokenHash, "email_verification"]
+            `INSERT INTO auth_tokens (user_id, token_hash, token_type, expires_at) VALUES ($1, $2, $3, NOW() + INTERVAL '2 hours')`, [userId, verificationTokenHash, "email_verification"]
         );
 
         await client.query("COMMIT");
@@ -62,6 +62,12 @@ export const createUserRegistration = async ({
 
 export const findUserForLoginByEmail = async (email) => {
 
-    const result = await pool.query(`SELECT  id, name,email,password_hash,account_status FROM users WHERE LOWER(email) = LOWER($1)`,[email]);
-    return result.rows[0]; 
+    const result = await pool.query(`SELECT  id, name,email,password_hash,account_status FROM users WHERE LOWER(email) = LOWER($1)`, [email]);
+    return result.rows[0];
+};
+
+
+export const findUserForAuthById = async (userId) => {
+    const result = await pool.query(`SELECT id,name,email,account_status FROM users WHERE id = $1`, [userId]);
+    return result.rows[0];
 };
