@@ -1,4 +1,4 @@
-import { email, z } from "zod";
+import { email, uuid, z } from "zod";
 
 export const registerSchema = z.object({
 
@@ -38,3 +38,4 @@ export const loginSchema = z.object({
     password: z.string()
         .min(1, "Password is required")
 });
+
