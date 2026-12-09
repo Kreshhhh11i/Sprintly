@@ -10,7 +10,7 @@ import { generateRandomToken, hashToken } from "./Token.Service.js";
 import { sendVerificationEmail } from "./Email.Service.js";
 import { activateUserByVerificationToken, findPendingUserByEmail, replaceEmailVerificationToken } from "../repositories/Auth.repo.js";
 import { generateAccessToken } from "../utils/jwt.js";
-import { createRefreshSession } from "../repositories/Sessions.repo.js";
+import { createRefreshSession, rotateRefreshSession } from "../repositories/Sessions.repo.js";
 
 export const registerUserService = async (input) => {
 
@@ -184,4 +184,29 @@ export const loginUserService = async (input) => {
         accessToken: jwtAccess,
         refreshToken
     };
+};
+
+
+export const refreshAccessTokenService = async (rawRefreshToken) => {
+    if (typeof rawRefreshToken !== "string" || rawRefreshToken.trim().length === 0) {
+        throw new ApiError(401, "Invalid refresh token");
+    }
+    const oldTokenHash = hashToken(rawRefreshToken);
+
+
+    const newRefreshToken = generateRandomToken();
+    const newTokenHash = hashToken(newRefreshToken);
+    const result = await rotateRefreshSession({oldTokenHash, newTokenHash})
+
+    if (result.status !== "rotated") {
+        throw new ApiError(401, "Invalid or expired refresh token");
+    }
+    const newAccessToken = generateAccessToken(result.userId);
+
+
+    return {
+        accessToken: newAccessToken,
+        refreshToken: newRefreshToken
+    }
+
 };

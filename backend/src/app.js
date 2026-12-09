@@ -1,6 +1,7 @@
 import "dotenv/config";
 import express from "express";
 import morgan from "morgan";
+import cookieParser from "cookie-parser";
 import pool from "./config/db.js";
 
 import ApiError from "./utils/ApiError.js";
@@ -15,6 +16,7 @@ const app = express();
 // Global middleware
 app.use(morgan("dev"));
 app.use(express.json());
+app.use(cookieParser());
 
 // Server health check
 app.get("/health", (req, res) => {
