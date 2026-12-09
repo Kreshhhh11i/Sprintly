@@ -1,8 +1,8 @@
 
-import { ApiError } from "../utils/ApiError.js"; // Adjust to your actual export/path
 import { verifyAccessToken } from "../utils/jwt.js";
 import { findUserForAuthById } from "../repositories/User.repo.js";
 import z from "zod";
+import ApiError from "../utils/ApiError.js";
 
 export const authenticateUser = async (req, res, next) => {
     try {

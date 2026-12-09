@@ -1,5 +1,4 @@
 
-import { success } from "zod";
 import { loginUserService, registerUserService, resendVerificationEmailService, verifyEmailService } from "../services/Auth.Service.js";
 
 export const registerUserController = async (req, res) => {
@@ -57,4 +56,20 @@ export const loginUserController = async (req, res, next) => {
     } catch (error) {
         next(error);
     }
+};
+
+
+export const getCurrentUserController = (req, res) => {
+    const user = req.user;
+    return res.status(200).json({
+        success:true,
+        message: "current user fetched successfully",
+        data:{
+            user:{
+                id:user.id,
+                name:user.name,
+                email:user.email,
+            }
+        }
+    })
 };
