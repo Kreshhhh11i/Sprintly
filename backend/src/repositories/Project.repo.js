@@ -25,3 +25,7 @@ export const deleteProject = async (projectId, ownerId) => {
     const result = await pool.query(`DELETE FROM projects WHERE id = $1 AND owner_id = $2 AND team_id IS NULL RETURNING *`, [projectId, ownerId]);
     return result.rows[0];
 };
+
+
+
+

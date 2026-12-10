@@ -10,7 +10,8 @@ import { generateRandomToken, hashToken } from "./Token.Service.js";
 import { sendVerificationEmail } from "./Email.Service.js";
 import { activateUserByVerificationToken, findPendingUserByEmail, replaceEmailVerificationToken } from "../repositories/Auth.repo.js";
 import { generateAccessToken } from "../utils/jwt.js";
-import { createRefreshSession, rotateRefreshSession } from "../repositories/Sessions.repo.js";
+import { createRefreshSession, logoutCurrentSession, rotateRefreshSession } from "../repositories/Sessions.repo.js";
+import { logoutAllSessions } from "../repositories/Sessions.repo.js";
 
 export const registerUserService = async (input) => {
 
@@ -196,7 +197,7 @@ export const refreshAccessTokenService = async (rawRefreshToken) => {
 
     const newRefreshToken = generateRandomToken();
     const newTokenHash = hashToken(newRefreshToken);
-    const result = await rotateRefreshSession({oldTokenHash, newTokenHash})
+    const result = await rotateRefreshSession({ oldTokenHash, newTokenHash })
 
     if (result.status !== "rotated") {
         throw new ApiError(401, "Invalid or expired refresh token");
@@ -210,3 +211,60 @@ export const refreshAccessTokenService = async (rawRefreshToken) => {
     }
 
 };
+
+
+
+export const logoutCurrentSessionService = async (rawRefreshToken) => {
+
+    // STEP 1: Check whether a refresh token exists
+    if (
+        typeof rawRefreshToken !== "string" ||
+        rawRefreshToken.trim().length === 0
+    ) {
+        return {
+            status: "logged_out",
+            revokedCount: 0
+        };
+    }
+
+    // STEP 2: Hash the refresh token
+    const refreshTokenHash = hashToken(rawRefreshToken);
+
+    // STEP 3: Call the Repository
+    const result = await logoutCurrentSession(refreshTokenHash);
+
+    // STEP 4: Handle successful logout
+    if (result.status === "logged_out") {
+        return result;
+    }
+
+    // STEP 5: Handle sessions that are already invalid
+    if (
+        result.status === "not_found" ||
+        result.status === "invalid"
+    ) {
+        return {
+            status: "logged_out",
+            revokedCount: 0
+        };
+    }
+
+    // Unexpected Repository status
+    throw new ApiError(500, "Unable to complete logout");
+};
+
+
+
+export const logoutAllSessionsService = async (userId) => {
+    if (!userId) {
+        throw new ApiError(401, "Authentication required");
+    }
+
+    const revokedCount = await logoutAllSessions(userId);
+
+    return {
+        status: "logged_out_all",
+        revokedCount
+    };
+};
+

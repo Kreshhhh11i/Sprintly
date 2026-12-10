@@ -198,6 +198,7 @@ export const logoutCurrentSession = async (refreshTokenHash) => {
 
     try {
         await client.query("BEGIN");
+        console.log("Repository reached");
         const familyResult = await client.query(
             `SELECT family_id
              FROM sessions
@@ -242,7 +243,7 @@ export const logoutCurrentSession = async (refreshTokenHash) => {
         await client.query("COMMIT");
         return {
             status: "logged_out",
-            revokedCount: result.rowCount,
+            revokedCount: sessionResult.rowCount,
 
         }
 
@@ -255,3 +256,8 @@ export const logoutCurrentSession = async (refreshTokenHash) => {
     }
 };
 
+export const logoutAllSessions = async (userId) => {
+    const result = await pool.query(`UPDATE sessions SET revoked_at = LOCALTIMESTAMP , revocation_reason = 'logout_all' WHERE user_id = $1 AND revoked_at IS NULL`, [userId]);
+    return result.rowCount;
+
+};

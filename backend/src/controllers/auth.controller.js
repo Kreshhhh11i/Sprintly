@@ -1,6 +1,4 @@
-
-import { success } from "zod";
-import { loginUserService, refreshAccessTokenService, registerUserService, resendVerificationEmailService, verifyEmailService } from "../services/Auth.Service.js";
+import { loginUserService, logoutAllSessionsService, logoutCurrentSessionService, refreshAccessTokenService, registerUserService, resendVerificationEmailService, verifyEmailService } from "../services/Auth.Service.js";
 
 export const registerUserController = async (req, res) => {
     const result = await registerUserService(req.body);
@@ -102,4 +100,46 @@ export const refreshAccessTokenController = async (req, res, next) => {
         next(error);
     }
 };
+
+
+export const logoutCurrentSessionController = async (req, res) => {
+    const rawRefreshToken = req.cookies?.refreshToken;
+    const result = await logoutCurrentSessionService(rawRefreshToken);
+
+    res.clearCookie("refreshToken", {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === "production",
+        sameSite: "lax",
+        path: "/api/v1/auth"
+    });
+
+    return res.status(200).json({
+        success: true,
+        message: "Logged out successfully",
+
+    })
+
+};
+
+
+export const logoutAllSessionsController = async (req, res) => {
+    const userId = req.user.id;
+    const result = await logoutAllSessionsService(userId);
+      res.clearCookie("refreshToken", {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === "production",
+        sameSite: "lax",
+        path: "/api/v1/auth"
+    });
+    return res.status(200).json({
+        success: true,
+        message:"Logged out from all devices successfully",
+        data:{
+            revokedCount:result.revokedCount,
+        }
+    })
+
+};
+
+
 
