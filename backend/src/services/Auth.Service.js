@@ -1,4 +1,4 @@
-import { loginSchema, registerSchema, resendVerificationSchema, verifyEmailSchema } from "../validators/auth.schema.js";
+import { forgotPasswordSchema, loginSchema, registerSchema, resendVerificationSchema, verifyEmailSchema } from "../validators/auth.schema.js";
 import {
     findUserByEmail,
     createUserRegistration,
@@ -8,7 +8,7 @@ import ApiError from "../utils/ApiError.js";
 import { comparePassword, hashPassword } from "../utils/hash.js";
 import { generateRandomToken, hashToken } from "./Token.Service.js";
 import { sendVerificationEmail } from "./Email.Service.js";
-import { activateUserByVerificationToken, findPendingUserByEmail, replaceEmailVerificationToken } from "../repositories/Auth.repo.js";
+import { activateUserByVerificationToken, findPendingUserByEmail, replaceEmailVerificationToken, replacePasswordResetToken } from "../repositories/Auth.repo.js";
 import { generateAccessToken } from "../utils/jwt.js";
 import { createRefreshSession, logoutCurrentSession, rotateRefreshSession } from "../repositories/Sessions.repo.js";
 import { logoutAllSessions } from "../repositories/Sessions.repo.js";
@@ -266,5 +266,37 @@ export const logoutAllSessionsService = async (userId) => {
         status: "logged_out_all",
         revokedCount
     };
+};
+
+export const forgotPasswordService = async (data) => {
+    const result = forgotPasswordSchema.safeParse(data);
+    const genericMessage =
+        "If an account exists with this email, we'll send you a password reset link.";
+    if (!result.success) {
+        throw new ApiError(400, "Invalid email address");
+    }
+    const email = result.data.email;
+    const user = await findUserByEmail(email);
+    if (!user) {
+        return genericMessage;
+    }
+    const rawToken = generateRandomToken();
+    const rawTokenHash = hashToken(rawToken);
+    const dbcall = await replacePasswordResetToken({
+        userId: user.id,
+        tokenHash: rawTokenHash
+    });
+
+    if (dbcall.status !== "created") {
+        return genericMessage;
+    }
+    try {
+        await sendPasswordResetEmail(email, rawToken);
+    } catch (error) {
+        console.error("Password reset email submission failed");
+    }
+    return genericMessage;
+
+
 };
 

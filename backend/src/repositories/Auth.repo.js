@@ -11,7 +11,15 @@ export const activateUserByVerificationToken = async (tokenHash) => {
             return null;
         }
         const userId = result.rows[0].user_id;
-        const userResult = await client.query(`UPDATE users SET account_status = 'active' WHERE id = $1 AND account_status = 'pending' RETURNING id;`, [userId]);
+        const userResult = await client.query(
+            `UPDATE users
+            SET account_status = 'active',
+            email_verified_at = CURRENT_TIMESTAMP
+            WHERE id = $1
+            AND account_status = 'pending'
+            RETURNING id`,
+            [userId]
+        );
         if (userResult.rowCount === 0) {
             await client.query("ROLLBACK");
             return null;
@@ -127,6 +135,36 @@ export const replaceEmailVerificationToken = async ({
 
     } finally {
         client.release();
+    }
+};
+
+
+export const replacePasswordResetToken = async ({
+    userId,
+    tokenHash
+}) => {
+    const client = await pool.connect();
+    try {
+        await client.query("BEGIN");
+        const result = await client.query(`SELECT id FROM users WHERE id = $1 AND account_status = 'active' FOR UPDATE`, [userId]);
+        if (result.rowCount===0) {
+            await client.query("ROLLBACK");
+            return { status: "not_eligible" }
+        }
+
+        await client.query(`UPDATE auth_tokens SET used_at = LOCALTIMESTAMP WHERE user_id = $1 AND token_type = 'password_reset' AND used_at IS NULL`, [userId]);
+        await client.query(`INSERT INTO auth_tokens (user_id,token_hash,token_type,expires_at) VALUES($1,$2,'password_reset',LOCALTIMESTAMP + INTERVAL '30 MINUTES' )`, [userId, tokenHash])
+        await client.query("COMMIT");
+        return { status: "created" };
+
+
+    } catch (error) {
+        await client.query("ROLLBACK");
+          throw error;
+
+    } finally {
+        client.release()
+
     }
 };
 

@@ -39,3 +39,9 @@ export const loginSchema = z.object({
         .min(1, "Password is required")
 });
 
+export const forgotPasswordSchema = z.object({
+    email: z.string()
+        .trim()
+        .toLowerCase()
+        .pipe(z.email())
+});

@@ -1,4 +1,4 @@
-import { loginUserService, logoutAllSessionsService, logoutCurrentSessionService, refreshAccessTokenService, registerUserService, resendVerificationEmailService, verifyEmailService } from "../services/Auth.Service.js";
+import { forgotPasswordService, loginUserService, logoutAllSessionsService, logoutCurrentSessionService, refreshAccessTokenService, registerUserService, resendVerificationEmailService, verifyEmailService } from "../services/Auth.Service.js";
 
 export const registerUserController = async (req, res) => {
     const result = await registerUserService(req.body);
@@ -125,7 +125,7 @@ export const logoutCurrentSessionController = async (req, res) => {
 export const logoutAllSessionsController = async (req, res) => {
     const userId = req.user.id;
     const result = await logoutAllSessionsService(userId);
-      res.clearCookie("refreshToken", {
+    res.clearCookie("refreshToken", {
         httpOnly: true,
         secure: process.env.NODE_ENV === "production",
         sameSite: "lax",
@@ -133,12 +133,21 @@ export const logoutAllSessionsController = async (req, res) => {
     });
     return res.status(200).json({
         success: true,
-        message:"Logged out from all devices successfully",
-        data:{
-            revokedCount:result.revokedCount,
+        message: "Logged out from all devices successfully",
+        data: {
+            revokedCount: result.revokedCount,
         }
     })
 
+};
+
+export const forgotPasswordController = async (req, res) => {
+    const result = await forgotPasswordService(req.body);
+
+    return res.status(200).json({
+        success: true,
+        message: result
+    });
 };
 
 

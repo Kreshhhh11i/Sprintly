@@ -1,7 +1,7 @@
 import express from "express";
 import AsyncHandler from "../utils/AsyncHandler.js"
 
-import { getCurrentUserController, loginUserController, logoutAllSessionsController, logoutCurrentSessionController, refreshAccessTokenController, registerUserController, resendVerificationEmailController, verifyEmailController } from "../controllers/auth.controller.js";
+import { forgotPasswordController, getCurrentUserController, loginUserController, logoutAllSessionsController, logoutCurrentSessionController, refreshAccessTokenController, registerUserController, resendVerificationEmailController, verifyEmailController } from "../controllers/auth.controller.js";
 import { authenticateUser } from "../middleware/AuthenticateUser.js";
 
 
@@ -14,4 +14,5 @@ router.get("/me", authenticateUser, getCurrentUserController);
 router.post("/refresh", refreshAccessTokenController);
 router.post("/logout", logoutCurrentSessionController);
 router.post("/logout-all", authenticateUser, logoutAllSessionsController);
+router.post("/forgot-password", AsyncHandler(forgotPasswordController));
 export default router;
