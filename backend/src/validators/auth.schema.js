@@ -1,4 +1,4 @@
-import { email, uuid, z } from "zod";
+import { z } from "zod";
 
 export const registerSchema = z.object({
 
@@ -44,4 +44,18 @@ export const forgotPasswordSchema = z.object({
         .trim()
         .toLowerCase()
         .pipe(z.email())
+});
+
+export const resetPasswordSchema = z.object({
+    token: z.string().regex(
+        /^[a-f0-9]{64}$/,
+        "Invalid password reset token format"
+    ),
+
+    newPassword: z.string()
+        .min(8, "Password must be at least 10 characters long")
+        .refine(
+            (password) => Buffer.byteLength(password, "utf8") <= 72,
+            "Password must not exceed 72 bytes"
+        )
 });

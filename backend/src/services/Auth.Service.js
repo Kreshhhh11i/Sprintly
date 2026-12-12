@@ -1,4 +1,4 @@
-import { forgotPasswordSchema, loginSchema, registerSchema, resendVerificationSchema, verifyEmailSchema } from "../validators/auth.schema.js";
+import { forgotPasswordSchema, loginSchema, registerSchema, resendVerificationSchema, resetPasswordSchema, verifyEmailSchema } from "../validators/auth.schema.js";
 import {
     findUserByEmail,
     createUserRegistration,
@@ -7,8 +7,8 @@ import {
 import ApiError from "../utils/ApiError.js";
 import { comparePassword, hashPassword } from "../utils/hash.js";
 import { generateRandomToken, hashToken } from "./Token.Service.js";
-import { sendVerificationEmail } from "./Email.Service.js";
-import { activateUserByVerificationToken, findPendingUserByEmail, replaceEmailVerificationToken, replacePasswordResetToken } from "../repositories/Auth.repo.js";
+import { sendVerificationEmail, sendPasswordResetEmail } from "./Email.Service.js";
+import { activateUserByVerificationToken, findPendingUserByEmail, findUserByPasswordResetToken, replaceEmailVerificationToken, replacePasswordResetToken, resetPasswordByToken } from "../repositories/Auth.repo.js";
 import { generateAccessToken } from "../utils/jwt.js";
 import { createRefreshSession, logoutCurrentSession, rotateRefreshSession } from "../repositories/Sessions.repo.js";
 import { logoutAllSessions } from "../repositories/Sessions.repo.js";
@@ -288,15 +288,66 @@ export const forgotPasswordService = async (data) => {
     });
 
     if (dbcall.status !== "created") {
+        console.log("Skipping password reset email");
         return genericMessage;
     }
     try {
-        await sendPasswordResetEmail(email, rawToken);
+        console.log("Attempting to send password reset email");
+
+        const info = await sendPasswordResetEmail(email, rawToken);
+
+        console.log("SMTP message ID:", info.messageId);
+        console.log("Accepted recipients count:", info.accepted?.length);
+
     } catch (error) {
         console.error("Password reset email submission failed");
+        console.error("Error type:", error.name);
+        console.error("Error code:", error.code);
     }
+
     return genericMessage;
 
 
+};
+
+
+export const resetPasswordService = async (data) => {
+    const result = resetPasswordSchema.safeParse(data);
+
+    if (!result.success) {
+        throw new ApiError(400, "Invalid password reset request");
+    }
+
+    const { token, newPassword } = result.data;
+
+    // Hash the submitted reset token
+    const tokenHash = hashToken(token);
+
+    // Retrieve the user associated with the reset token
+    const resetUser = await findUserByPasswordResetToken(tokenHash);
+
+    if (!resetUser) {
+        throw new ApiError(400, "Invalid or expired reset token");
+    }
+
+    // Enforce password policy
+    if (newPassword.toLowerCase() === resetUser.email.toLowerCase()) {
+        throw new ApiError(400, "Email and password cannot be the same");
+    }
+
+    // Hash the new password using bcrypt
+    const newPasswordHash = await hashPassword(newPassword);
+
+    // Execute the password reset transaction
+    const resetDbCall = await resetPasswordByToken({
+        tokenHash,
+        newPasswordHash
+    });
+
+    if (resetDbCall.status !== "reset") {
+        throw new ApiError(400, "Invalid or expired reset token");
+    }
+
+    return "Password reset successfully";
 };
 

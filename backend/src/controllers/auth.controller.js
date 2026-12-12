@@ -1,4 +1,4 @@
-import { forgotPasswordService, loginUserService, logoutAllSessionsService, logoutCurrentSessionService, refreshAccessTokenService, registerUserService, resendVerificationEmailService, verifyEmailService } from "../services/Auth.Service.js";
+import { forgotPasswordService, loginUserService, logoutAllSessionsService, logoutCurrentSessionService, refreshAccessTokenService, registerUserService, resendVerificationEmailService, resetPasswordService, verifyEmailService } from "../services/Auth.Service.js";
 
 export const registerUserController = async (req, res) => {
     const result = await registerUserService(req.body);
@@ -148,6 +148,16 @@ export const forgotPasswordController = async (req, res) => {
         success: true,
         message: result
     });
+};
+
+export const resetPasswordController = async (req, res) => {
+    const result = await resetPasswordService(req.body);
+
+   return res.status(200).json({
+        success: true,
+        message: result
+    });
+
 };
 
 

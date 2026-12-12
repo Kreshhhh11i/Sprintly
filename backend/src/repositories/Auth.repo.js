@@ -147,7 +147,7 @@ export const replacePasswordResetToken = async ({
     try {
         await client.query("BEGIN");
         const result = await client.query(`SELECT id FROM users WHERE id = $1 AND account_status = 'active' FOR UPDATE`, [userId]);
-        if (result.rowCount===0) {
+        if (result.rowCount === 0) {
             await client.query("ROLLBACK");
             return { status: "not_eligible" }
         }
@@ -160,7 +160,7 @@ export const replacePasswordResetToken = async ({
 
     } catch (error) {
         await client.query("ROLLBACK");
-          throw error;
+        throw error;
 
     } finally {
         client.release()
@@ -168,5 +168,112 @@ export const replacePasswordResetToken = async ({
     }
 };
 
+export const resetPasswordByToken = async ({
+    tokenHash,
+    newPasswordHash
+}) => {
+    const client = await pool.connect();
+
+    try {
+        await client.query("BEGIN");
+
+        const tokenOwner = await client.query(
+            `SELECT user_id FROM auth_tokens
+             WHERE token_hash = $1
+             AND token_type = 'password_reset'`,
+            [tokenHash]
+        );
+
+        if (tokenOwner.rowCount === 0) {
+            await client.query("ROLLBACK");
+            return { status: "invalid_token" };
+        }
+
+        const userId = tokenOwner.rows[0].user_id;
+
+        const userResult = await client.query(
+            `SELECT id FROM users
+             WHERE id = $1
+             AND account_status = 'active'
+             FOR UPDATE`,
+            [userId]
+        );
+
+        if (userResult.rowCount === 0) {
+            await client.query("ROLLBACK");
+            return { status: "invalid_token" };
+        }
+
+        const tokenResult = await client.query(
+            `UPDATE auth_tokens
+             SET used_at = clock_timestamp()::timestamp
+             WHERE token_hash = $1
+             AND user_id = $2
+             AND token_type = 'password_reset'
+             AND used_at IS NULL
+             AND expires_at > clock_timestamp()::timestamp
+             RETURNING user_id`,
+            [tokenHash, userId]
+        );
+
+        if (tokenResult.rowCount === 0) {
+            await client.query("ROLLBACK");
+            return { status: "invalid_token" };
+        }
+        await client.query(`UPDATE users SET password_hash = $1 WHERE id = $2`, [newPasswordHash, userId]);
+        await client.query(
+            `UPDATE sessions
+     SET revoked_at = clock_timestamp()::timestamp,
+         revocation_reason = 'password_reset'
+     WHERE user_id = $1
+     AND revoked_at IS NULL`,
+            [userId]
+        );
+        await client.query("COMMIT");
+        return { status: "reset" };
+
+    } catch (error) {
+        await client.query("ROLLBACK");
+        throw error;
+
+    } finally {
+
+        client.release();
+
+    }
+};
+
+export const findUserByPasswordResetToken = async (tokenHash) => {
+
+    // Find the valid password reset token
+    const tokenResult = await pool.query(
+        `SELECT user_id FROM auth_tokens
+         WHERE token_hash = $1
+         AND token_type = 'password_reset'
+         AND used_at IS NULL
+         AND expires_at > clock_timestamp()::timestamp`,
+        [tokenHash]
+    );
+
+    if (tokenResult.rowCount === 0) {
+        return null;
+    }
+
+    const userId = tokenResult.rows[0].user_id;
+
+    // Retrieve the associated active user
+    const userResult = await pool.query(
+        `SELECT id, email FROM users
+         WHERE id = $1
+         AND account_status = 'active'`,
+        [userId]
+    );
+
+    if (userResult.rowCount === 0) {
+        return null;
+    }
+
+    return userResult.rows[0];
+};
 
 
