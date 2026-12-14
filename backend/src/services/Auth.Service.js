@@ -1,14 +1,15 @@
-import { forgotPasswordSchema, loginSchema, registerSchema, resendVerificationSchema, resetPasswordSchema, verifyEmailSchema } from "../validators/auth.schema.js";
+import { changePasswordSchema, forgotPasswordSchema, loginSchema, registerSchema, resendVerificationSchema, resetPasswordSchema, verifyEmailSchema } from "../validators/auth.schema.js";
 import {
     findUserByEmail,
     createUserRegistration,
-    findUserForLoginByEmail
+    findUserForLoginByEmail,
+    findUserCredentialsById
 } from "../repositories/User.repo.js";
 import ApiError from "../utils/ApiError.js";
 import { comparePassword, hashPassword } from "../utils/hash.js";
 import { generateRandomToken, hashToken } from "./Token.Service.js";
 import { sendVerificationEmail, sendPasswordResetEmail } from "./Email.Service.js";
-import { activateUserByVerificationToken, findPendingUserByEmail, findUserByPasswordResetToken, replaceEmailVerificationToken, replacePasswordResetToken, resetPasswordByToken } from "../repositories/Auth.repo.js";
+import { activateUserByVerificationToken, changePasswordByUserId, findPendingUserByEmail, findUserByPasswordResetToken, replaceEmailVerificationToken, replacePasswordResetToken, resetPasswordByToken } from "../repositories/Auth.repo.js";
 import { generateAccessToken } from "../utils/jwt.js";
 import { createRefreshSession, logoutCurrentSession, rotateRefreshSession } from "../repositories/Sessions.repo.js";
 import { logoutAllSessions } from "../repositories/Sessions.repo.js";
@@ -349,5 +350,61 @@ export const resetPasswordService = async (data) => {
     }
 
     return "Password reset successfully";
+};
+
+
+export const changePasswordService = async ({
+    data,
+    userId,
+    refreshToken
+}) => {
+    const result = changePasswordSchema.safeParse(data);
+    if (!result.success) {
+        throw new ApiError(400, "invalid credentials");
+    }
+    const { currentPassword, newPassword } = result.data;
+
+    if (typeof refreshToken !== "string" || refreshToken.trim().length === 0) {
+        throw new ApiError(401, "Invalid refresh token");
+    }
+
+
+    const user = await findUserCredentialsById(userId);
+    if (!user) {
+        throw new ApiError(401, "User not found");
+    }
+
+    const passwordCheck = await comparePassword(currentPassword, user.password_hash);
+    if (!passwordCheck) {
+        throw new ApiError(401, "Current password is Incorrect");
+    }
+    if (newPassword.toLowerCase() === user.email.toLowerCase()) {
+        throw new ApiError(400, "Password cannot be same as email");
+    }
+    const newPasswordHash = await hashPassword(newPassword);
+    const refreshTokenHash = hashToken(refreshToken);
+    const dbCall = await changePasswordByUserId({
+        userId: user.id,
+        expectedPasswordHash: user.password_hash,
+        newPasswordHash,
+        currentRefreshTokenHash: refreshTokenHash
+    });
+    if (dbCall.status === "not_eligible") {
+        throw new ApiError(401, "User not eligible");
+    }
+
+    if (dbCall.status === "invalid_session") {
+        throw new ApiError(401, "Invalid refresh session");
+    }
+
+    if (dbCall.status === "credentials_changed") {
+        throw new ApiError(409, "Credentials changed. Please try again");
+    }
+
+    if (dbCall.status !== "changed") {
+        throw new ApiError(500, "Unable to change password");
+    }
+
+    return "Password changed successfully"
 };
 

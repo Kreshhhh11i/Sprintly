@@ -276,4 +276,99 @@ export const findUserByPasswordResetToken = async (tokenHash) => {
     return userResult.rows[0];
 };
 
+export const changePasswordByUserId = async ({
+    userId,
+    expectedPasswordHash,
+    newPasswordHash,
+    currentRefreshTokenHash
+}) => {
+    const client = await pool.connect();
+
+    try {
+        // TODO 1 & 2: Begin transaction
+        await client.query("BEGIN");
+
+        // TODO 3: Retrieve and lock the active user
+        const userResult = await client.query(
+            `SELECT id, password_hash FROM users
+             WHERE id = $1
+             AND account_status = 'active'
+             FOR UPDATE`,
+            [userId]
+        );
+
+        if (userResult.rowCount === 0) {
+            await client.query("ROLLBACK");
+            return { status: "not_eligible" };
+        }
+
+        // TODO 4: Check whether credentials have changed
+        if (userResult.rows[0].password_hash !== expectedPasswordHash) {
+            await client.query("ROLLBACK");
+            return { status: "credentials_changed" };
+        }
+
+        // TODO 5: Retrieve and lock the current session
+        const sessionResult = await client.query(
+            `SELECT id FROM sessions
+             WHERE refresh_token_hash = $1
+             AND user_id = $2
+             AND revoked_at IS NULL
+             AND expires_at > clock_timestamp()::timestamp
+             FOR UPDATE`,
+            [currentRefreshTokenHash, userId]
+        );
+
+        if (sessionResult.rowCount === 0) {
+            await client.query("ROLLBACK");
+            return { status: "invalid_session" };
+        }
+
+        const currentSessionId = sessionResult.rows[0].id;
+
+        // TODO 6: Update the password hash
+        await client.query(
+            `UPDATE users
+             SET password_hash = $1
+             WHERE id = $2`,
+            [newPasswordHash, userId]
+        );
+
+        // TODO 7: Revoke all other sessions
+        await client.query(
+            `UPDATE sessions
+             SET revoked_at = clock_timestamp()::timestamp,
+                 revocation_reason = 'password_change'
+             WHERE user_id = $1
+             AND revoked_at IS NULL
+             AND id <> $2`,
+            [userId, currentSessionId]
+        );
+
+        // TODO 8: Invalidate outstanding password reset tokens
+        await client.query(
+            `UPDATE auth_tokens
+             SET used_at = clock_timestamp()::timestamp
+             WHERE user_id = $1
+             AND token_type = 'password_reset'
+             AND used_at IS NULL`,
+            [userId]
+        );
+
+        // TODO 9: Commit transaction
+        await client.query("COMMIT");
+
+        return { status: "changed" };
+
+    } catch (error) {
+        // TODO 10: Rollback and propagate error
+        await client.query("ROLLBACK");
+        throw error;
+
+    } finally {
+        // TODO 11: Release database client
+        client.release();
+    }
+};
+
 

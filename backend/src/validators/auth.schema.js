@@ -53,9 +53,22 @@ export const resetPasswordSchema = z.object({
     ),
 
     newPassword: z.string()
-        .min(8, "Password must be at least 10 characters long")
+        .min(8, "Password must be at least 8 characters long")
         .refine(
             (password) => Buffer.byteLength(password, "utf8") <= 72,
             "Password must not exceed 72 bytes"
         )
+});
+
+
+export const changePasswordSchema = z.object({
+    currentPassword: z.string().min(1, "Password cannot be empty"),
+
+    newPassword: z.string()
+        .min(8, "Password must be at least 8 characters long")
+        .refine(
+            (password) => Buffer.byteLength(password, "utf8") <= 72,
+            "Password must not exceed 72 bytes"
+        )
+
 });

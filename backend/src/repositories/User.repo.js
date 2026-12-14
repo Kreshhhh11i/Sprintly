@@ -71,3 +71,19 @@ export const findUserForAuthById = async (userId) => {
     const result = await pool.query(`SELECT id,name,email,account_status FROM users WHERE id = $1`, [userId]);
     return result.rows[0];
 };
+
+export const findUserCredentialsById = async (userId) => {
+    const result = await pool.query(
+        `SELECT id, email, password_hash
+         FROM users
+         WHERE id = $1
+         AND account_status = 'active'`,
+        [userId]
+    );
+
+    if (result.rowCount === 0) {
+        return null;
+    }
+
+    return result.rows[0];
+};
