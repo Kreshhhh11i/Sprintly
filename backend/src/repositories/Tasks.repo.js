@@ -30,22 +30,43 @@ export const updateTask = async (
     priority,
     dueDate
 ) => {
-    const result = await pool.query(`UPDATE tasks
-SET
-    title = COALESCE($1, title),
-    description = COALESCE($2, description),
-    status = COALESCE($3, status),
-    priority = COALESCE($4, priority),
-    due_date = CASE
-        WHEN $8::boolean THEN $5::date
-        ELSE due_date
-    END,
-    updated_at = NOW()
-WHERE
-    id = $6
-    AND project_id = $7
-RETURNING *;`,[title,description,status,priority,dueDate,taskId,projectId , dueDate!==undefined])
-    return result.rows[0]
+    const result = await pool.query(
+        `UPDATE tasks
+        SET
+            title = COALESCE($1, title),
+            description = COALESCE($2, description),
+            status = COALESCE($3, status),
+            priority = COALESCE($4, priority),
+
+            completed_at = CASE
+                WHEN $3 IS NULL THEN completed_at
+                WHEN $3 = 'done' THEN COALESCE(completed_at, NOW())
+                ELSE NULL
+            END,
+
+            due_date = CASE
+                WHEN $8::boolean THEN $5::date
+                ELSE due_date
+            END,
+
+            updated_at = NOW()
+        WHERE
+            id = $6
+            AND project_id = $7
+        RETURNING *;`,
+        [
+            title,
+            description,
+            status,
+            priority,
+            dueDate,
+            taskId,
+            projectId,
+            dueDate !== undefined
+        ]
+    );
+
+    return result.rows[0];
 };
 
 

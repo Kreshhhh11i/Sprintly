@@ -1,13 +1,20 @@
-import * as taskService from "../services/Tasks.Services.js"
+
+import * as taskService from "../services/Tasks.Services.js";
+import { validateUUID } from "../utils/validateUUID.js";
+import ApiError from "../utils/ApiError.js";
+
 
 export const createTaskController = async (req, res) => {
-
-    const projectId = req.params.projectId;
-    const createdBy = req.user.id
+    const projectId = validateUUID(req.params.projectId, "project ID");
+    const createdBy = req.user.id;
     const { title, description } = req.body;
-    const result = await taskService.createTaskService(projectId, createdBy, title, description);
 
-
+    const result = await taskService.createTaskService(
+        projectId,
+        createdBy,
+        title,
+        description
+    );
 
     return res.status(201).json({
         success: true,
@@ -15,11 +22,19 @@ export const createTaskController = async (req, res) => {
         data: result,
     });
 };
+
+
 export const getTaskbyIdController = async (req, res) => {
-    const projectId = req.params.projectId;
-    const taskId = req.params.taskId;
-    const createdBy = req.user.id
-    const result = await taskService.getTaskByIdService(projectId, taskId, createdBy);
+    const projectId = validateUUID(req.params.projectId, "project ID");
+    const taskId = validateUUID(req.params.taskId, "task ID");
+    const createdBy = req.user.id;
+
+    const result = await taskService.getTaskByIdService(
+        projectId,
+        taskId,
+        createdBy
+    );
+
     return res.status(200).json({
         success: true,
         message: "Task Found",
@@ -27,37 +42,62 @@ export const getTaskbyIdController = async (req, res) => {
     });
 };
 
+
 export const listTasksByProjectController = async (req, res) => {
-    const projectId = req.params.projectId;
-    const createdBy = req.user.id
-    const result = await taskService.listTasksByProjectService(projectId, createdBy)
+    const projectId = validateUUID(req.params.projectId, "project ID");
+    const createdBy = req.user.id;
+
+    const result = await taskService.listTasksByProjectService(
+        projectId,
+        createdBy
+    );
+
     return res.status(200).json({
         success: true,
         data: result,
     });
 };
 
+
 export const updateTaskController = async (req, res) => {
-    const projectId = req.params.projectId;
-    const taskId = req.params.taskId;
+    const projectId = validateUUID(req.params.projectId, "project ID");
+    const taskId = validateUUID(req.params.taskId, "task ID");
     const createdBy = req.user.id;
+
+    if (!req.body) {
+        throw new ApiError(400, "Request body is required");
+    }
+
     const { title, description, status, priority, dueDate } = req.body;
-    const result = await taskService.updateTaskService(projectId, taskId, createdBy, title, description, status, priority, dueDate);
+
+    const result = await taskService.updateTaskService(
+        projectId,
+        taskId,
+        createdBy,
+        title,
+        description,
+        status,
+        priority,
+        dueDate
+    );
+
     return res.status(200).json({
         success: true,
         message: "Task updated successfully",
-        data: result
+        data: result,
     });
 };
 
 export const deleteTaskController = async (req, res) => {
-    const projectId = req.params.projectId;
-    const taskId = req.params.taskId;
+    const projectId = validateUUID(req.params.projectId, "project ID");
+    const taskId = validateUUID(req.params.taskId, "task ID");
     const createdBy = req.user.id;
-    const result = await taskService.deleteTaskService(projectId, taskId, createdBy);
-    return res.status(200).json({
-        success: true,
-        message: "Task deleted successfully",
-        data: result
-    });
-}
+
+    await taskService.deleteTaskService(
+        projectId,
+        taskId,
+        createdBy
+    );
+
+    return res.status(204).send();
+};

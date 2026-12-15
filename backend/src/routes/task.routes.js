@@ -1,5 +1,4 @@
 import express from "express";
-import devUser from "../middleware/DevUser.js";
 import asyncHandler from "../utils/AsyncHandler.js";
 
 import {
@@ -9,17 +8,19 @@ import {
   updateTaskController,
   deleteTaskController,
 } from "../controllers/tasks.controller.js";
+import { authenticateUser } from "../middleware/AuthenticateUser.js";
 
 const router = express.Router({ mergeParams: true });
+router.use(authenticateUser);
 
-router.post("/", devUser, asyncHandler(createTaskController));
+router.post("/", asyncHandler(createTaskController));
 
-router.get("/", devUser, asyncHandler(listTasksByProjectController));
+router.get("/", asyncHandler(listTasksByProjectController));
 
-router.get("/:taskId", devUser, asyncHandler(getTaskbyIdController));
+router.get("/:taskId", asyncHandler(getTaskbyIdController));
 
-router.patch("/:taskId", devUser, asyncHandler(updateTaskController));
+router.patch("/:taskId", asyncHandler(updateTaskController));
 
-router.delete("/:taskId", devUser, asyncHandler(deleteTaskController));
+router.delete("/:taskId", asyncHandler(deleteTaskController));
 
 export default router;

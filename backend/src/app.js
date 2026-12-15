@@ -6,7 +6,7 @@ import pool from "./config/db.js";
 
 import ApiError from "./utils/ApiError.js";
 import errorHandler from "./middleware/ErrorHandler.js";
-import devUser from "./middleware/DevUser.js";
+
 import projectRoutes from "./routes/projects.routes.js"
 import taskRoutes from "./routes/task.routes.js"
 import authRoutes from "./routes/auth.routes.js"
@@ -47,16 +47,6 @@ app.get("/test-error", (req, res, next) => {
   next(new ApiError(404, "Project not found"));
 });
 
-// Temporary development-only test
-
-app.get("/test-user", devUser, (req, res) => {
-  res.status(200).json({
-    success: true,
-    data: {
-      userId: req.user.id,
-    },
-  });
-});
 
 app.use("/api/v1/projects", projectRoutes);
 app.use("/api/v1/projects/:projectId/tasks", taskRoutes);

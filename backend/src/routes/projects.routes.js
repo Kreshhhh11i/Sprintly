@@ -1,13 +1,14 @@
 import express from "express";
-import devUser from "../middleware/DevUser.js";
 import asyncHandler from "../utils/AsyncHandler.js";
 import { createProjectController, deleteProjectController, getProjectByIdController, listProjectsController, updateProjectController } from "../controllers/projects.controller.js";
+import { authenticateUser } from "../middleware/AuthenticateUser.js";
 
 const router = express.Router();
+router.use(authenticateUser);
 
-router.post("/", devUser, asyncHandler(createProjectController));
-router.get("/", devUser, asyncHandler(listProjectsController));
-router.get("/:id", devUser, asyncHandler(getProjectByIdController));
-router.patch("/:id", devUser,asyncHandler(updateProjectController));
-router.delete("/:id", devUser, asyncHandler(deleteProjectController));
+router.post("/", asyncHandler(createProjectController));
+router.get("/", asyncHandler(listProjectsController));
+router.get("/:id", asyncHandler(getProjectByIdController));
+router.patch("/:id", asyncHandler(updateProjectController));
+router.delete("/:id", asyncHandler(deleteProjectController));
 export default router;
