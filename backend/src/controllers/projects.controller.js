@@ -1,9 +1,7 @@
 
 import * as projectService from "../services/Project.Service.js";
-import { validateUUID } from "../utils/validateUUID.js";
-
 export const createProjectController = async (req, res) => {
-    const { name, description } = req.body;
+    const { name, description } = req.validated.body;
     const ownerId = req.user.id;
 
     const result = await projectService.createProjectService(
@@ -21,7 +19,7 @@ export const createProjectController = async (req, res) => {
 
 
 export const getProjectByIdController = async (req, res) => {
-    const projectId = validateUUID(req.params.id, "project ID");
+    const projectId = req.validated.params.id
     const ownerId = req.user.id;
 
     const result = await projectService.getProjectByIdService(
@@ -49,9 +47,9 @@ export const listProjectsController = async (req, res) => {
 
 
 export const updateProjectController = async (req, res) => {
-    const projectId = validateUUID(req.params.id, "project ID");
+    const projectId = req.validated.params.id
     const ownerId = req.user.id;
-    const { name, description } = req.body;
+    const { name, description } = req.validated.body;
 
     const result = await projectService.updateProjectService(
         projectId,
@@ -69,7 +67,7 @@ export const updateProjectController = async (req, res) => {
 
 
 export const deleteProjectController = async (req, res) => {
-    const projectId = validateUUID(req.params.id, "project ID");
+    const projectId = req.validated.params.id
     const ownerId = req.user.id;
 
     await projectService.deleteProjectService(

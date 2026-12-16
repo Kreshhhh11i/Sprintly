@@ -1,11 +1,15 @@
 import ApiError from "../utils/ApiError.js";
-import { createProject, findProjectById ,deleteProject, listByOwner, updateProject } from "../repositories/Project.repo.js";
+
+import {
+    createProject,
+    findProjectById,
+    deleteProject,
+    listByOwner,
+    updateProject
+} from "../repositories/Project.repo.js";
+
 
 export const createProjectService = async (name, description, ownerId) => {
-    if (typeof name !== "string" || name.trim() === "") {
-        throw new ApiError(400, "Project name is required");
-    }
-
     const project = await createProject(name, description, ownerId);
 
     return project;
@@ -14,44 +18,49 @@ export const createProjectService = async (name, description, ownerId) => {
 
 export const getProjectByIdService = async (projectId, ownerId) => {
     const project = await findProjectById(projectId, ownerId);
-    if (!project) {
-        throw new ApiError(404, "Project not found")
-    }
-    return project;
 
+    if (!project) {
+        throw new ApiError(404, "Project not found");
+    }
+
+    return project;
 };
 
+
 export const listProjectsService = async (ownerId) => {
-    const projects = await listByOwner(ownerId)
+    const projects = await listByOwner(ownerId);
+
     return projects;
 };
 
-export const updateProjectService = async (projectId, ownerId, name, description) => {
-    if (name === undefined && description === undefined) {
-        throw new ApiError(400, "No fields provided to update");
-    }
-    if (name !== undefined && (typeof name !== "string" || name.trim() === "")) {
-        throw new ApiError(400, "Project name is required");
-    }
-    if (description !== undefined && typeof description !== "string") {
-        throw new ApiError(400, "Project description must be a string");
+
+export const updateProjectService = async (
+    projectId,
+    ownerId,
+    name,
+    description
+) => {
+    const updatedProject = await updateProject(
+        projectId,
+        ownerId,
+        name,
+        description
+    );
+
+    if (!updatedProject) {
+        throw new ApiError(404, "Project not found");
     }
 
-    const updateProj = await updateProject(projectId, ownerId, name, description);
-    if (!updateProj) {
-        throw new ApiError(404, "Project not found")
-    }
-    return updateProj;
-
-
+    return updatedProject;
 };
+
 
 export const deleteProjectService = async (projectId, ownerId) => {
     const deletedProject = await deleteProject(projectId, ownerId);
+
     if (!deletedProject) {
-        throw new ApiError(404, "Project not found")
+        throw new ApiError(404, "Project not found");
     }
-    return deleteProject;
 
-
+    return deletedProject;
 };

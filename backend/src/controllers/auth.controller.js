@@ -1,7 +1,7 @@
 import { changePasswordService, forgotPasswordService, loginUserService, logoutAllSessionsService, logoutCurrentSessionService, refreshAccessTokenService, registerUserService, resendVerificationEmailService, resetPasswordService, verifyEmailService } from "../services/Auth.Service.js";
 
 export const registerUserController = async (req, res) => {
-    const result = await registerUserService(req.body);
+    const result = await registerUserService(req.validated.body);
     return res.status(201).json({
         success: true,
         message: result.message,
@@ -15,7 +15,7 @@ export const registerUserController = async (req, res) => {
 
 export const verifyEmailController = async (req, res) => {
 
-    const result = await verifyEmailService(req.body);
+    const result = await verifyEmailService(req.validated.body);
     return res.status(200).json({
         success: true,
         message: result.message,
@@ -23,7 +23,7 @@ export const verifyEmailController = async (req, res) => {
 };
 
 export const resendVerificationEmailController = async (req, res) => {
-    const result = await resendVerificationEmailService(req.body);
+    const result = await resendVerificationEmailService(req.validated.body);
 
     return res.status(200).json({
         success: true,
@@ -34,7 +34,7 @@ export const resendVerificationEmailController = async (req, res) => {
 
 export const loginUserController = async (req, res, next) => {
     try {
-        const result = await loginUserService(req.body);
+        const result = await loginUserService(req.validated.body);
         const cookieOptions = {
             httpOnly: true,
             secure: process.env.NODE_ENV === "production",
@@ -142,7 +142,7 @@ export const logoutAllSessionsController = async (req, res) => {
 };
 
 export const forgotPasswordController = async (req, res) => {
-    const result = await forgotPasswordService(req.body);
+    const result = await forgotPasswordService(req.validated.body);
 
     return res.status(200).json({
         success: true,
@@ -151,7 +151,7 @@ export const forgotPasswordController = async (req, res) => {
 };
 
 export const resetPasswordController = async (req, res) => {
-    const result = await resetPasswordService(req.body);
+    const result = await resetPasswordService(req.validated.body);
 
     return res.status(200).json({
         success: true,
@@ -165,7 +165,7 @@ export const changePasswordController = async (req, res) => {
     const refreshToken = req.cookies?.refreshToken;
 
     const result = await changePasswordService({
-        data: req.body,
+        data: req.validated.body,
         userId,
         refreshToken
     });

@@ -1,30 +1,43 @@
-import { changePasswordSchema, forgotPasswordSchema, loginSchema, registerSchema, resendVerificationSchema, resetPasswordSchema, verifyEmailSchema } from "../validators/auth.schema.js";
 import {
     findUserByEmail,
     createUserRegistration,
     findUserForLoginByEmail,
     findUserCredentialsById
 } from "../repositories/User.repo.js";
+
 import ApiError from "../utils/ApiError.js";
 import { comparePassword, hashPassword } from "../utils/hash.js";
 import { generateRandomToken, hashToken } from "./Token.Service.js";
-import { sendVerificationEmail, sendPasswordResetEmail } from "./Email.Service.js";
-import { activateUserByVerificationToken, changePasswordByUserId, findPendingUserByEmail, findUserByPasswordResetToken, replaceEmailVerificationToken, replacePasswordResetToken, resetPasswordByToken } from "../repositories/Auth.repo.js";
+import {
+    sendVerificationEmail,
+    sendPasswordResetEmail
+} from "./Email.Service.js";
+
+import {
+    activateUserByVerificationToken,
+    changePasswordByUserId,
+    findPendingUserByEmail,
+    findUserByPasswordResetToken,
+    replaceEmailVerificationToken,
+    replacePasswordResetToken,
+    resetPasswordByToken
+} from "../repositories/Auth.repo.js";
+
 import { generateAccessToken } from "../utils/jwt.js";
-import { createRefreshSession, logoutCurrentSession, rotateRefreshSession } from "../repositories/Sessions.repo.js";
-import { logoutAllSessions } from "../repositories/Sessions.repo.js";
+
+import {
+    createRefreshSession,
+    logoutCurrentSession,
+    rotateRefreshSession,
+    logoutAllSessions
+} from "../repositories/Sessions.repo.js";
+
 
 export const registerUserService = async (input) => {
-
-    const result = registerSchema.safeParse(input);
-    if (!result.success) {
-        throw new ApiError(400, "Invalid registration details");
-
-    }
-
-    const { name, email, password } = result.data;
+    const { name, email, password } = input;
 
     const userCheck = await findUserByEmail(email);
+
     if (userCheck) {
         throw new ApiError(409, "Email already registered");
     }
@@ -40,8 +53,7 @@ export const registerUserService = async (input) => {
             name,
             email,
             passwordHash,
-            verificationTokenHash,
-
+            verificationTokenHash
         });
 
     } catch (error) {
@@ -56,15 +68,15 @@ export const registerUserService = async (input) => {
     }
 
     let emailSent = false;
-    try {
 
+    try {
         await sendVerificationEmail(email, rawToken);
         emailSent = true;
 
     } catch (error) {
         console.log("Account created but failed to send email verification link");
-
     }
+
     return {
         id: newUser.id,
         emailSent,
@@ -74,107 +86,97 @@ export const registerUserService = async (input) => {
     };
 };
 
-export const verifyEmailService = async (input) => {
 
-    const result = verifyEmailSchema.safeParse(input);
-    if (!result.success) {
-        throw new ApiError(400, "Invalid verification token");
-    }
-    const token = result.data.token;
+export const verifyEmailService = async (input) => {
+    const { token } = input;
+
     const tokenHash = hashToken(token);
     const dbResult = await activateUserByVerificationToken(tokenHash);
+
     if (!dbResult) {
-        throw new ApiError(400, "Invalid or expired verification token")
+        throw new ApiError(400, "Invalid or expired verification token");
     }
+
     return {
         message: "Email verified successfully"
-    }
+    };
 };
 
+
 export const resendVerificationEmailService = async (input) => {
-
-    // 1. Validate email
-    const result = resendVerificationSchema.safeParse(input);
-
-    if (!result.success) {
-        throw new ApiError(400, "Invalid email address");
-    }
-
-    const { email } = result.data;
+    const { email } = input;
 
     const message =
         "If your account requires verification, we'll send you an email.";
 
-    // 2. Find pending user
     const pendingUser = await findPendingUserByEmail(email);
 
     if (!pendingUser) {
         return { message };
     }
 
-    // 3. Generate a new verification token
     const rawToken = generateRandomToken();
-
-    // 4. Hash the token
     const tokenHash = hashToken(rawToken);
 
-    // 5. Set token expiry to 2 hours
-
-    // 6. Check cooldown and replace old token
     const replaceResult = await replaceEmailVerificationToken({
         userId: pendingUser.id,
-        newTokenHash: tokenHash,
+        newTokenHash: tokenHash
     });
+
     console.log("Resend repository status:", replaceResult.status);
 
-    // 7. Stop if token replacement wasn't allowed
     if (replaceResult.status !== "replaced") {
         return { message };
     }
 
-    // 8. Send the verification email
     try {
         const info = await sendVerificationEmail(email, rawToken);
-
         console.log("SMTP message accepted:", info.messageId);
 
     } catch (error) {
         console.error("SMTP error:", error.message);
     }
 
-    // 9. Return a generic response
     return { message };
 };
 
+
 export const loginUserService = async (input) => {
-    const zodResult = loginSchema.safeParse(input);
-    if (!zodResult.success) {
-        throw new ApiError(400, "Invalid Login credentials");
-    }
-    const { email, password } = zodResult.data
+    const { email, password } = input;
+
     const existingUser = await findUserForLoginByEmail(email);
+
     if (!existingUser) {
-        throw new ApiError(401, "Invalid email or password")
+        throw new ApiError(401, "Invalid email or password");
     }
-    const isMatch = await comparePassword(password, existingUser.password_hash);
+
+    const isMatch = await comparePassword(
+        password,
+        existingUser.password_hash
+    );
+
     if (!isMatch) {
-        throw new ApiError(401, "Invalid email or password")
+        throw new ApiError(401, "Invalid email or password");
     }
+
     if (existingUser.account_status === "pending") {
         throw new ApiError(
             403,
             "Please verify your email before logging in"
         );
     }
+
     if (existingUser.account_status === "suspended") {
         throw new ApiError(403, "Your account has been suspended");
     }
+
     const jwtAccess = generateAccessToken(existingUser.id);
     const refreshToken = generateRandomToken();
     const refreshTokenHash = hashToken(refreshToken);
-    const sessionDB = await createRefreshSession({
+
+    await createRefreshSession({
         userId: existingUser.id,
-        refreshTokenHash: refreshTokenHash
+        refreshTokenHash
     });
 
     return {
@@ -190,34 +192,36 @@ export const loginUserService = async (input) => {
 
 
 export const refreshAccessTokenService = async (rawRefreshToken) => {
-    if (typeof rawRefreshToken !== "string" || rawRefreshToken.trim().length === 0) {
+    if (
+        typeof rawRefreshToken !== "string" ||
+        rawRefreshToken.trim().length === 0
+    ) {
         throw new ApiError(401, "Invalid refresh token");
     }
+
     const oldTokenHash = hashToken(rawRefreshToken);
-
-
     const newRefreshToken = generateRandomToken();
     const newTokenHash = hashToken(newRefreshToken);
-    const result = await rotateRefreshSession({ oldTokenHash, newTokenHash })
+
+    const result = await rotateRefreshSession({
+        oldTokenHash,
+        newTokenHash
+    });
 
     if (result.status !== "rotated") {
         throw new ApiError(401, "Invalid or expired refresh token");
     }
-    const newAccessToken = generateAccessToken(result.userId);
 
+    const newAccessToken = generateAccessToken(result.userId);
 
     return {
         accessToken: newAccessToken,
         refreshToken: newRefreshToken
-    }
-
+    };
 };
 
 
-
 export const logoutCurrentSessionService = async (rawRefreshToken) => {
-
-    // STEP 1: Check whether a refresh token exists
     if (
         typeof rawRefreshToken !== "string" ||
         rawRefreshToken.trim().length === 0
@@ -228,18 +232,13 @@ export const logoutCurrentSessionService = async (rawRefreshToken) => {
         };
     }
 
-    // STEP 2: Hash the refresh token
     const refreshTokenHash = hashToken(rawRefreshToken);
-
-    // STEP 3: Call the Repository
     const result = await logoutCurrentSession(refreshTokenHash);
 
-    // STEP 4: Handle successful logout
     if (result.status === "logged_out") {
         return result;
     }
 
-    // STEP 5: Handle sessions that are already invalid
     if (
         result.status === "not_found" ||
         result.status === "invalid"
@@ -250,10 +249,8 @@ export const logoutCurrentSessionService = async (rawRefreshToken) => {
         };
     }
 
-    // Unexpected Repository status
     throw new ApiError(500, "Unable to complete logout");
 };
-
 
 
 export const logoutAllSessionsService = async (userId) => {
@@ -269,20 +266,22 @@ export const logoutAllSessionsService = async (userId) => {
     };
 };
 
+
 export const forgotPasswordService = async (data) => {
-    const result = forgotPasswordSchema.safeParse(data);
+    const { email } = data;
+
     const genericMessage =
         "If an account exists with this email, we'll send you a password reset link.";
-    if (!result.success) {
-        throw new ApiError(400, "Invalid email address");
-    }
-    const email = result.data.email;
+
     const user = await findUserByEmail(email);
+
     if (!user) {
         return genericMessage;
     }
+
     const rawToken = generateRandomToken();
     const rawTokenHash = hashToken(rawToken);
+
     const dbcall = await replacePasswordResetToken({
         userId: user.id,
         tokenHash: rawTokenHash
@@ -292,6 +291,7 @@ export const forgotPasswordService = async (data) => {
         console.log("Skipping password reset email");
         return genericMessage;
     }
+
     try {
         console.log("Attempting to send password reset email");
 
@@ -307,39 +307,25 @@ export const forgotPasswordService = async (data) => {
     }
 
     return genericMessage;
-
-
 };
 
 
 export const resetPasswordService = async (data) => {
-    const result = resetPasswordSchema.safeParse(data);
+    const { token, newPassword } = data;
 
-    if (!result.success) {
-        throw new ApiError(400, "Invalid password reset request");
-    }
-
-    const { token, newPassword } = result.data;
-
-    // Hash the submitted reset token
     const tokenHash = hashToken(token);
-
-    // Retrieve the user associated with the reset token
     const resetUser = await findUserByPasswordResetToken(tokenHash);
 
     if (!resetUser) {
         throw new ApiError(400, "Invalid or expired reset token");
     }
 
-    // Enforce password policy
     if (newPassword.toLowerCase() === resetUser.email.toLowerCase()) {
         throw new ApiError(400, "Email and password cannot be the same");
     }
 
-    // Hash the new password using bcrypt
     const newPasswordHash = await hashPassword(newPassword);
 
-    // Execute the password reset transaction
     const resetDbCall = await resetPasswordByToken({
         tokenHash,
         newPasswordHash
@@ -358,37 +344,44 @@ export const changePasswordService = async ({
     userId,
     refreshToken
 }) => {
-    const result = changePasswordSchema.safeParse(data);
-    if (!result.success) {
-        throw new ApiError(400, "invalid credentials");
-    }
-    const { currentPassword, newPassword } = result.data;
+    const { currentPassword, newPassword } = data;
 
-    if (typeof refreshToken !== "string" || refreshToken.trim().length === 0) {
+    if (
+        typeof refreshToken !== "string" ||
+        refreshToken.trim().length === 0
+    ) {
         throw new ApiError(401, "Invalid refresh token");
     }
 
-
     const user = await findUserCredentialsById(userId);
+
     if (!user) {
         throw new ApiError(401, "User not found");
     }
 
-    const passwordCheck = await comparePassword(currentPassword, user.password_hash);
+    const passwordCheck = await comparePassword(
+        currentPassword,
+        user.password_hash
+    );
+
     if (!passwordCheck) {
-        throw new ApiError(401, "Current password is Incorrect");
+        throw new ApiError(401, "Current password is incorrect");
     }
+
     if (newPassword.toLowerCase() === user.email.toLowerCase()) {
         throw new ApiError(400, "Password cannot be same as email");
     }
+
     const newPasswordHash = await hashPassword(newPassword);
     const refreshTokenHash = hashToken(refreshToken);
+
     const dbCall = await changePasswordByUserId({
         userId: user.id,
         expectedPasswordHash: user.password_hash,
         newPasswordHash,
         currentRefreshTokenHash: refreshTokenHash
     });
+
     if (dbCall.status === "not_eligible") {
         throw new ApiError(401, "User not eligible");
     }
@@ -405,6 +398,5 @@ export const changePasswordService = async ({
         throw new ApiError(500, "Unable to change password");
     }
 
-    return "Password changed successfully"
+    return "Password changed successfully";
 };
-

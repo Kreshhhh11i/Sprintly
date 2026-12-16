@@ -1,13 +1,12 @@
 
 import * as taskService from "../services/Tasks.Services.js";
-import { validateUUID } from "../utils/validateUUID.js";
 import ApiError from "../utils/ApiError.js";
 
 
 export const createTaskController = async (req, res) => {
-    const projectId = validateUUID(req.params.projectId, "project ID");
+    const projectId = req.validated.params.projectId
     const createdBy = req.user.id;
-    const { title, description } = req.body;
+    const { title, description } = req.validated.body;
 
     const result = await taskService.createTaskService(
         projectId,
@@ -25,8 +24,8 @@ export const createTaskController = async (req, res) => {
 
 
 export const getTaskbyIdController = async (req, res) => {
-    const projectId = validateUUID(req.params.projectId, "project ID");
-    const taskId = validateUUID(req.params.taskId, "task ID");
+    const projectId = req.validated.params.projectId
+    const taskId = req.validated.params.taskId
     const createdBy = req.user.id;
 
     const result = await taskService.getTaskByIdService(
@@ -44,7 +43,7 @@ export const getTaskbyIdController = async (req, res) => {
 
 
 export const listTasksByProjectController = async (req, res) => {
-    const projectId = validateUUID(req.params.projectId, "project ID");
+    const projectId = req.validated.params.projectId
     const createdBy = req.user.id;
 
     const result = await taskService.listTasksByProjectService(
@@ -60,15 +59,11 @@ export const listTasksByProjectController = async (req, res) => {
 
 
 export const updateTaskController = async (req, res) => {
-    const projectId = validateUUID(req.params.projectId, "project ID");
-    const taskId = validateUUID(req.params.taskId, "task ID");
+    const projectId = req.validated.params.projectId
+    const taskId = req.validated.params.taskId
     const createdBy = req.user.id;
 
-    if (!req.body) {
-        throw new ApiError(400, "Request body is required");
-    }
-
-    const { title, description, status, priority, dueDate } = req.body;
+    const { title, description, status, priority, dueDate } = req.validated.body;
 
     const result = await taskService.updateTaskService(
         projectId,
@@ -89,8 +84,8 @@ export const updateTaskController = async (req, res) => {
 };
 
 export const deleteTaskController = async (req, res) => {
-    const projectId = validateUUID(req.params.projectId, "project ID");
-    const taskId = validateUUID(req.params.taskId, "task ID");
+    const projectId = req.validated.params.projectId
+    const taskId = req.validated.params.taskId
     const createdBy = req.user.id;
 
     await taskService.deleteTaskService(

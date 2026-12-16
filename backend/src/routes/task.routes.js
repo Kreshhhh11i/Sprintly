@@ -1,26 +1,31 @@
 import express from "express";
 import asyncHandler from "../utils/AsyncHandler.js";
 
-import {
-  createTaskController,
-  getTaskbyIdController,
-  listTasksByProjectController,
-  updateTaskController,
-  deleteTaskController,
-} from "../controllers/tasks.controller.js";
+import { createTaskController, getTaskbyIdController, listTasksByProjectController, updateTaskController, deleteTaskController } from "../controllers/tasks.controller.js";
+
 import { authenticateUser } from "../middleware/AuthenticateUser.js";
+import { validate } from "../middleware/validate.js";
+
+import { createTaskSchema, projectTaskParamsSchema, taskParamsSchema, updateTaskSchema } from "../validators/tasks.schema.js";
 
 const router = express.Router({ mergeParams: true });
+
 router.use(authenticateUser);
 
-router.post("/", asyncHandler(createTaskController));
 
-router.get("/", asyncHandler(listTasksByProjectController));
+router.post("/", validate({ params: projectTaskParamsSchema, body: createTaskSchema }), asyncHandler(createTaskController));
 
-router.get("/:taskId", asyncHandler(getTaskbyIdController));
 
-router.patch("/:taskId", asyncHandler(updateTaskController));
+router.get("/", validate({ params: projectTaskParamsSchema }), asyncHandler(listTasksByProjectController));
 
-router.delete("/:taskId", asyncHandler(deleteTaskController));
+
+router.get("/:taskId", validate({ params: taskParamsSchema }), asyncHandler(getTaskbyIdController));
+
+
+router.patch("/:taskId", validate({ params: taskParamsSchema, body: updateTaskSchema }), asyncHandler(updateTaskController));
+
+
+router.delete("/:taskId", validate({ params: taskParamsSchema }), asyncHandler(deleteTaskController));
+
 
 export default router;
