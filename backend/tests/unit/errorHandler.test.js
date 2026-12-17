@@ -19,7 +19,7 @@ const testError = (error) => {
         }
     };
 
-    errorHandler(error, {}, res, () => {});
+    errorHandler(error, {}, res, () => { });
 
     return res;
 };
@@ -43,4 +43,17 @@ test("Maps PostgreSQL invalid format to 400", () => {
 
     assert.equal(res.statusCode, 400);
     assert.equal(res.body.error.code, 400);
+});
+
+test("Returns a generic 500 for an unexpected error", () => {
+    const res = testError(new Error("Private test error"));
+
+    assert.equal(res.statusCode, 500);
+    assert.equal(res.body.error.code, 500);
+    assert.equal(res.body.error.message, "Internal Server error");
+
+    assert.equal(
+        JSON.stringify(res.body).includes("Private test error"),
+        false
+    );
 });

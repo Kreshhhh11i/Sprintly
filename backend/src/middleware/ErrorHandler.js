@@ -1,71 +1,72 @@
 import { ZodError } from "zod";
+import logger from "../config/logger.js";
 
 const errorHandler = (err, req, res, next) => {
-  console.error("ACTUAL ERROR:", err);
+  // Default response for unexpected errors
+  let statusCode = 500;
+  let message = "Internal Server error";
+  let zodDetails;
 
-  // Zod validation errors
   if (err instanceof ZodError) {
-    const details = err.issues.map((issue) => ({
+    statusCode = 422;
+    message = "Validation failed";
+
+    zodDetails = err.issues.map((issue) => ({
       field: issue.path.join("."),
       message: issue.message
     }));
 
-    return res.status(422).json({
-      success: false,
-      error: {
-        code: 422,
-        message: "Validation failed",
-        details
-      }
-    });
-  }
+  } else if (err.code === "23505") {
+    statusCode = 409;
+    message = "Resource already exists";
 
-  // PostgreSQL: unique constraint violation
-  if (err.code === "23505") {
-    return res.status(409).json({
-      success: false,
-      error: {
-        code: 409,
-        message: "Resource already exists"
-      }
-    });
-  }
+  } else if (err.code === "23503") {
+    statusCode = 409;
+    message = "Operation conflicts with a related resource";
 
-  // PostgreSQL: foreign key constraint violation
-  if (err.code === "23503") {
-    return res.status(409).json({
-      success: false,
-      error: {
-        code: 409,
-        message: "Operation conflicts with a related resource"
-      }
-    });
-  }
+  } else if (err.code === "22P02") {
+    statusCode = 400;
+    message = "Invalid input format";
 
-  // PostgreSQL: invalid value format
-  if (err.code === "22P02") {
-    return res.status(400).json({
-      success: false,
-      error: {
-        code: 400,
-        message: "Invalid input format"
-      }
-    });
-  }
+  } else if (
+    Number.isInteger(err.statusCode) &&
+    err.statusCode >= 400 &&
+    err.statusCode <= 599
+  ) {
+    // Preserve existing errors that supply an HTTP status.
+    statusCode = err.statusCode;
 
-  // Existing ApiError handling and unexpected errors
-  const errCode = err.statusCode || 500;
-
-  const message = errCode === 500
-    ? "Internal Server error"
-    : err.message;
-
-  return res.status(errCode).json({
-    success: false,
-    error: {
-      code: errCode,
-      message
+    if (statusCode !== 500) {
+      message = err.message;
     }
+  }
+
+  // Log using the status chosen above
+  const logFields = {
+    requestId: req.requestId,
+    statusCode
+  };
+
+  if (statusCode >= 500) {
+    logger.error(logFields, "Request failed");
+  } else {
+    logger.warn(logFields, "Request failed");
+  }
+
+  // Build the error response
+  const errorResponse = {
+    code: statusCode,
+    message
+  };
+
+  if (zodDetails !== undefined) {
+    errorResponse.details = zodDetails;
+  }
+
+  return res.status(statusCode).json({
+    success: false,
+    error: errorResponse,
+    requestId: req.requestId
   });
 };
 

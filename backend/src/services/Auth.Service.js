@@ -1,37 +1,16 @@
-import {
-    findUserByEmail,
-    createUserRegistration,
-    findUserForLoginByEmail,
-    findUserCredentialsById
-} from "../repositories/User.repo.js";
+import { findUserByEmail, createUserRegistration, findUserForLoginByEmail, findUserCredentialsById } from "../repositories/User.repo.js";
 
 import ApiError from "../utils/ApiError.js";
 import { comparePassword, hashPassword } from "../utils/hash.js";
 import { generateRandomToken, hashToken } from "./Token.Service.js";
-import {
-    sendVerificationEmail,
-    sendPasswordResetEmail
-} from "./Email.Service.js";
+import { sendVerificationEmail, sendPasswordResetEmail } from "./Email.Service.js";
 
-import {
-    activateUserByVerificationToken,
-    changePasswordByUserId,
-    findPendingUserByEmail,
-    findUserByPasswordResetToken,
-    replaceEmailVerificationToken,
-    replacePasswordResetToken,
-    resetPasswordByToken
-} from "../repositories/Auth.repo.js";
+import { activateUserByVerificationToken, changePasswordByUserId, findPendingUserByEmail, findUserByPasswordResetToken, replaceEmailVerificationToken, replacePasswordResetToken, resetPasswordByToken } from "../repositories/Auth.repo.js";
 
 import { generateAccessToken } from "../utils/jwt.js";
 
-import {
-    createRefreshSession,
-    logoutCurrentSession,
-    rotateRefreshSession,
-    logoutAllSessions
-} from "../repositories/Sessions.repo.js";
-
+import { createRefreshSession, logoutCurrentSession, rotateRefreshSession, logoutAllSessions } from "../repositories/Sessions.repo.js";
+import logger from "../config/logger.js";
 
 export const registerUserService = async (input) => {
     const { name, email, password } = input;
@@ -74,7 +53,7 @@ export const registerUserService = async (input) => {
         emailSent = true;
 
     } catch (error) {
-        console.log("Account created but failed to send email verification link");
+        logger.error("Account created but failed to send email verification link")
     }
 
     return {
@@ -123,18 +102,17 @@ export const resendVerificationEmailService = async (input) => {
         newTokenHash: tokenHash
     });
 
-    console.log("Resend repository status:", replaceResult.status);
+
 
     if (replaceResult.status !== "replaced") {
         return { message };
     }
 
     try {
-        const info = await sendVerificationEmail(email, rawToken);
-        console.log("SMTP message accepted:", info.messageId);
+        await sendVerificationEmail(email, rawToken);
 
     } catch (error) {
-        console.error("SMTP error:", error.message);
+        logger.error("SMTP error");
     }
 
     return { message };
@@ -288,22 +266,15 @@ export const forgotPasswordService = async (data) => {
     });
 
     if (dbcall.status !== "created") {
-        console.log("Skipping password reset email");
         return genericMessage;
     }
 
     try {
-        console.log("Attempting to send password reset email");
 
-        const info = await sendPasswordResetEmail(email, rawToken);
-
-        console.log("SMTP message ID:", info.messageId);
-        console.log("Accepted recipients count:", info.accepted?.length);
+        await sendPasswordResetEmail(email, rawToken);
 
     } catch (error) {
-        console.error("Password reset email submission failed");
-        console.error("Error type:", error.name);
-        console.error("Error code:", error.code);
+        logger.error("Password reset email submission failed");
     }
 
     return genericMessage;

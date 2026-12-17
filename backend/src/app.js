@@ -10,13 +10,41 @@ import errorHandler from "./middleware/ErrorHandler.js";
 import projectRoutes from "./routes/projects.routes.js"
 import taskRoutes from "./routes/task.routes.js"
 import authRoutes from "./routes/auth.routes.js"
+import { requestId } from "./middleware/requestId.js";
+import pinoHttp from "pino-http";
+import logger from "./config/logger.js";
 
 const app = express();
 
 // Global middleware
-app.use(morgan("dev"));
+app.use(requestId);
+app.use(pinoHttp({
+  logger,
+
+  genReqId: (req) => req.requestId,
+
+  serializers: {
+    req(req) {
+      return {
+        id: req.id,
+        method: req.method
+      };
+    },
+
+    res(res) {
+      return {
+        statusCode: res.statusCode
+      };
+    }
+  }
+}));
+if (process.env.NODE_ENV === "development") {
+  app.use(morgan(":method :status :response-time ms"));
+}
+
 app.use(express.json());
 app.use(cookieParser());
+
 
 // Server health check
 app.get("/health", (req, res) => {
@@ -36,7 +64,10 @@ app.get("/health/db", async (req, res, next) => {
       database: "connected",
     });
   } catch (error) {
-    console.error("Database readiness check failed:", error.message);
+    logger.error(
+      { requestId: req.requestId },
+      "Database readiness check failed"
+    );
 
     next(new ApiError(503, "Database is unavailable"));
   }

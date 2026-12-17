@@ -198,7 +198,6 @@ export const logoutCurrentSession = async (refreshTokenHash) => {
 
     try {
         await client.query("BEGIN");
-        console.log("Repository reached");
         const familyResult = await client.query(
             `SELECT family_id
              FROM sessions
