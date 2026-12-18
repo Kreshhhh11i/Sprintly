@@ -36,12 +36,17 @@ export const getProjectByIdController = async (req, res) => {
 
 export const listProjectsController = async (req, res) => {
     const ownerId = req.user.id;
+    const query = req.validated.query;
 
-    const result = await projectService.listProjectsService(ownerId);
+    const result = await projectService.listProjectsService(
+        ownerId,
+        query
+    );
 
     return res.status(200).json({
         success: true,
-        data: result,
+        data: result.projects,
+        meta: result.meta
     });
 };
 

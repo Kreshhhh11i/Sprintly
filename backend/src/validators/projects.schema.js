@@ -47,3 +47,12 @@ export const createProjectListQuerySchema = (allowedStatuses, allowedSorts) => {
         sort: createSortSchema(allowedSorts)
     });
 };
+
+export const projectPaginationQuerySchema = paginationSchema.extend({
+    sort: createSortSchema([
+        "name:asc",
+        "name:desc",
+        "created_at:asc",
+        "created_at:desc"
+    ])
+}).strict();

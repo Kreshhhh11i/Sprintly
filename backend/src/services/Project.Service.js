@@ -7,6 +7,7 @@ import {
     listByOwner,
     updateProject
 } from "../repositories/Project.repo.js";
+import { buildPaginationMeta, getPagination } from "../utils/pagination.js";
 
 
 export const createProjectService = async (name, description, ownerId) => {
@@ -27,10 +28,12 @@ export const getProjectByIdService = async (projectId, ownerId) => {
 };
 
 
-export const listProjectsService = async (ownerId) => {
-    const projects = await listByOwner(ownerId);
-
-    return projects;
+export const listProjectsService = async (ownerId, query) => {
+    const { page, limit, sort } = query;
+    const { offset } = getPagination(page, limit);
+    const result = await listByOwner({ ownerId, limit, offset, sort });
+    const metaData = buildPaginationMeta(page, limit, result.total);
+    return { projects: result.projects, meta: metaData };
 };
 
 
