@@ -9,6 +9,7 @@ import {
 } from "../repositories/Tasks.repo.js";
 
 import ApiError from "../utils/ApiError.js";
+import { buildPaginationMeta, getPagination } from "../utils/pagination.js";
 
 
 export const createTaskService = async (
@@ -51,16 +52,18 @@ export const getTaskByIdService = async (projectId, taskId, createdBy) => {
 };
 
 
-export const listTasksByProjectService = async (projectId, createdBy) => {
+export const listTasksByProjectService = async (projectId, createdBy, query) => {
     const project = await findProjectById(projectId, createdBy);
 
     if (!project) {
         throw new ApiError(404, "Project not found");
     }
+    const { page, limit, sort, status, priority, q, due_before, due_after } = query;
+    const { offset } = getPagination(page, limit);
 
-    const tasks = await listTasksByProject(projectId);
-
-    return tasks;
+    const result = await listTasksByProject({ projectId, limit, offset, sort, status, priority, q, due_before, due_after });
+    const metaData = buildPaginationMeta(page, limit, result.total);
+    return { tasks: result.tasks, meta: metaData };
 };
 
 

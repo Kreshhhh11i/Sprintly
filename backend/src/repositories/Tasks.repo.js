@@ -1,4 +1,5 @@
 import pool from "../config/db.js";
+import { getSortOrder } from "../utils/sort.js";
 
 
 
@@ -16,9 +17,90 @@ export const getTaskById = async (projectId, taskId) => {
     return result.rows[0];
 }
 
-export const listTasksByProject = async (projectId) => {
-    const result = await pool.query(`SELECT * FROM tasks WHERE project_id = $1`, [projectId]);
-    return result.rows;
+const taskSorts = {
+    "title:asc": "title ASC, id ASC",
+    "title:desc": "title DESC, id ASC",
+    "created_at:asc": "created_at ASC, id ASC",
+    "created_at:desc": "created_at DESC, id ASC"
+};
+
+export const listTasksByProject = async ({
+    projectId,
+    limit,
+    offset,
+    sort,
+    status,
+    priority,
+    q,
+    due_after,
+    due_before
+}) => {
+    const sortOrder = getSortOrder(sort, taskSorts);
+
+    const searchPattern = q
+        ? `%${escapeLike(q)}%`
+        : null;
+
+    const [taskResult, countResult] = await Promise.all([
+        pool.query(
+            `SELECT *
+             FROM tasks
+             WHERE project_id = $1
+               AND ($2::text IS NULL OR status = $2)
+               AND ($3::text IS NULL OR priority = $3)
+               AND (
+                   $6::text IS NULL
+                   OR title ILIKE $6 ESCAPE CHR(92)
+               )
+               AND ($7::date IS NULL OR due_date >= $7::date)
+               AND ($8::date IS NULL OR due_date < ($8::date + 1))
+             ORDER BY ${sortOrder}
+             LIMIT $4 OFFSET $5`,
+            [
+                projectId,
+                status ?? null,
+                priority ?? null,
+                limit,
+                offset,
+                searchPattern,
+                due_after ?? null,
+                due_before ?? null
+            ]
+        ),
+
+        pool.query(
+            `SELECT COUNT(*) AS total
+             FROM tasks
+             WHERE project_id = $1
+               AND ($2::text IS NULL OR status = $2)
+               AND ($3::text IS NULL OR priority = $3)
+               AND (
+                   $4::text IS NULL
+                   OR title ILIKE $4 ESCAPE CHR(92)
+               )
+               AND ($5::date IS NULL OR due_date >= $5::date)
+               AND ($6::date IS NULL OR due_date < ($6::date + 1))`,
+            [
+                projectId,
+                status ?? null,
+                priority ?? null,
+                searchPattern,
+                due_after ?? null,
+                due_before ?? null
+            ]
+        )
+    ]);
+
+    const total = Number(countResult.rows[0].total);
+
+    if (!Number.isSafeInteger(total)) {
+        throw new Error("Task count exceeds the safe integer range");
+    }
+
+    return {
+        tasks: taskResult.rows,
+        total
+    };
 };
 
 export const updateTask = async (

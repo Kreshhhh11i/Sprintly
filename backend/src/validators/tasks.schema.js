@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { string, z } from "zod";
 
 import {
     uuidSchema,
@@ -76,3 +76,30 @@ export const createTaskListQuerySchema = (allowedSorts) => {
         sort: createSortSchema(allowedSorts)
     });
 };
+
+
+export const taskPaginationQuerySchema = paginationSchema.extend({
+    sort: createSortSchema([
+        "title:asc",
+        "title:desc",
+        "created_at:asc",
+        "created_at:desc"
+    ]),
+    status: taskStatusSchema.optional(),
+    priority: taskPrioritySchema.optional(),
+    q: z.string().trim().max(100).optional().transform((value) => value === "" ? undefined : value),
+    due_before: taskDateSchema.optional(),
+    due_after: taskDateSchema.optional()
+}).strict().refine(
+    (data) => {
+        if (!data.due_after || !data.due_before) {
+            return true;
+        }
+
+        return data.due_after <= data.due_before;
+    },
+    {
+        message: "due_after must be on or before due_before",
+        path: ["due_after"]
+    }
+);

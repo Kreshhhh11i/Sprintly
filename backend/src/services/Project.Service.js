@@ -1,12 +1,6 @@
 import ApiError from "../utils/ApiError.js";
 
-import {
-    createProject,
-    findProjectById,
-    deleteProject,
-    listByOwner,
-    updateProject
-} from "../repositories/Project.repo.js";
+import {createProject,findProjectById,deleteProject,listByOwner,updateProject} from "../repositories/Project.repo.js";
 import { buildPaginationMeta, getPagination } from "../utils/pagination.js";
 
 
@@ -29,9 +23,9 @@ export const getProjectByIdService = async (projectId, ownerId) => {
 
 
 export const listProjectsService = async (ownerId, query) => {
-    const { page, limit, sort } = query;
+    const { page, limit, sort,status,q } = query;
     const { offset } = getPagination(page, limit);
-    const result = await listByOwner({ ownerId, limit, offset, sort });
+    const result = await listByOwner({ ownerId, limit, offset, sort,status,q });
     const metaData = buildPaginationMeta(page, limit, result.total);
     return { projects: result.projects, meta: metaData };
 };
@@ -41,13 +35,15 @@ export const updateProjectService = async (
     projectId,
     ownerId,
     name,
-    description
+    description,
+    status
 ) => {
     const updatedProject = await updateProject(
         projectId,
         ownerId,
         name,
-        description
+        description,
+        status
     );
 
     if (!updatedProject) {

@@ -6,7 +6,7 @@ import { createTaskController, getTaskbyIdController, listTasksByProjectControll
 import { authenticateUser } from "../middleware/AuthenticateUser.js";
 import { validate } from "../middleware/validate.js";
 
-import { createTaskSchema, projectTaskParamsSchema, taskParamsSchema, updateTaskSchema } from "../validators/tasks.schema.js";
+import { createTaskSchema, projectTaskParamsSchema, taskPaginationQuerySchema, taskParamsSchema, updateTaskSchema } from "../validators/tasks.schema.js";
 
 const router = express.Router({ mergeParams: true });
 
@@ -16,7 +16,7 @@ router.use(authenticateUser);
 router.post("/", validate({ params: projectTaskParamsSchema, body: createTaskSchema }), asyncHandler(createTaskController));
 
 
-router.get("/", validate({ params: projectTaskParamsSchema }), asyncHandler(listTasksByProjectController));
+router.get("/", validate({ params: projectTaskParamsSchema, query: taskPaginationQuerySchema }), asyncHandler(listTasksByProjectController));
 
 
 router.get("/:taskId", validate({ params: taskParamsSchema }), asyncHandler(getTaskbyIdController));

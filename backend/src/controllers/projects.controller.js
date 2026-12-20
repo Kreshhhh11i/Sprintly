@@ -54,13 +54,14 @@ export const listProjectsController = async (req, res) => {
 export const updateProjectController = async (req, res) => {
     const projectId = req.validated.params.id
     const ownerId = req.user.id;
-    const { name, description } = req.validated.body;
+    const { name, description,status } = req.validated.body;
 
     const result = await projectService.updateProjectService(
         projectId,
         ownerId,
         name,
-        description
+        description,
+        status
     );
 
     return res.status(200).json({

@@ -45,15 +45,18 @@ export const getTaskbyIdController = async (req, res) => {
 export const listTasksByProjectController = async (req, res) => {
     const projectId = req.validated.params.projectId
     const createdBy = req.user.id;
+    const query = req.validated.query
 
     const result = await taskService.listTasksByProjectService(
         projectId,
-        createdBy
+        createdBy,
+        query
     );
 
     return res.status(200).json({
         success: true,
-        data: result,
+        data: result.tasks,
+        meta: result.meta
     });
 };
 

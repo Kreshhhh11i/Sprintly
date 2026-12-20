@@ -31,9 +31,10 @@ export const createProjectSchema = z.strictObject({
 // Validate the body for PATCH /projects/:id
 export const updateProjectSchema = z.strictObject({
     name: projectNameSchema.optional(),
-    description: z.string().optional()
+    description: z.string().optional(),
+    status: z.enum(["active", "archived"]).optional()
 }).refine(
-    (data) => data.name !== undefined || data.description !== undefined,
+    (data) => data.name !== undefined || data.description !== undefined || data.status !== undefined,
     "At least one field must be provided"
 );
 
@@ -54,5 +55,7 @@ export const projectPaginationQuerySchema = paginationSchema.extend({
         "name:desc",
         "created_at:asc",
         "created_at:desc"
-    ])
+    ]),
+    status: z.enum(["active", "archived"]).default("active"),
+    q: z.string().trim().max(100).optional().transform((value) => value === "" ? undefined : value).optional(),
 }).strict();
