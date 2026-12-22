@@ -4,6 +4,7 @@ import {
     createTask,
     deleteTask,
     getTaskById,
+    listTasksByOwner,
     listTasksByProject,
     updateTask
 } from "../repositories/Tasks.repo.js";
@@ -66,6 +67,14 @@ export const listTasksByProjectService = async (projectId, createdBy, query) => 
     return { tasks: result.tasks, meta: metaData };
 };
 
+export const listTasksByOwnerService = async (ownerId, query) => {
+    const { page, limit, sort, status, priority, q, due_before, due_after } = query;
+    const { offset } = getPagination(page, limit);
+    const result = await listTasksByOwner({ ownerId, limit, offset, sort, status, priority, q, due_after, due_before })
+    const metaData = buildPaginationMeta(page, limit, result.total);
+    return { tasks: result.tasks, meta: metaData };
+
+}
 
 export const updateTaskService = async (
     projectId,

@@ -10,6 +10,8 @@ import errorHandler from "./middleware/ErrorHandler.js";
 import projectRoutes from "./routes/projects.routes.js"
 import taskRoutes from "./routes/task.routes.js"
 import authRoutes from "./routes/auth.routes.js"
+import dashboardRoutes from "./routes/dashboard.routes.js";
+import alltasksRoute from './routes/allTask.routes.js'
 import { requestId } from "./middleware/requestId.js";
 import pinoHttp from "pino-http";
 import logger from "./config/logger.js";
@@ -82,6 +84,8 @@ app.get("/test-error", (req, res, next) => {
 app.use("/api/v1/projects", projectRoutes);
 app.use("/api/v1/projects/:projectId/tasks", taskRoutes);
 app.use("/api/v1/auth", authRoutes);
+app.use("api/v1/tasks", alltasksRoute);
+app.use("/api/v1/dashboard", dashboardRoutes);
 
 
 

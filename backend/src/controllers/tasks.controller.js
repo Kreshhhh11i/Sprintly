@@ -60,6 +60,18 @@ export const listTasksByProjectController = async (req, res) => {
     });
 };
 
+export const listTasksByOwnerController = async (req, res) => {
+    const ownerId = req.user.id;
+    const query = req.validated.query;
+    const result = await taskService.listTasksByOwnerService(ownerId, query);
+    return res.status(200).json({
+        success: true,
+        data: result.tasks,
+        meta: result.meta
+    });
+}
+
+
 
 export const updateTaskController = async (req, res) => {
     const projectId = req.validated.params.projectId

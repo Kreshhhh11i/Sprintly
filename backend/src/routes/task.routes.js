@@ -1,7 +1,7 @@
 import express from "express";
 import asyncHandler from "../utils/AsyncHandler.js";
 
-import { createTaskController, getTaskbyIdController, listTasksByProjectController, updateTaskController, deleteTaskController } from "../controllers/tasks.controller.js";
+import { createTaskController, getTaskbyIdController, listTasksByProjectController, updateTaskController, deleteTaskController, listTasksByOwnerController } from "../controllers/tasks.controller.js";
 
 import { authenticateUser } from "../middleware/AuthenticateUser.js";
 import { validate } from "../middleware/validate.js";
@@ -18,6 +18,7 @@ router.post("/", validate({ params: projectTaskParamsSchema, body: createTaskSch
 
 router.get("/", validate({ params: projectTaskParamsSchema, query: taskPaginationQuerySchema }), asyncHandler(listTasksByProjectController));
 
+router.get("/tasks", validate({ query: taskPaginationQuerySchema }), asyncHandler(listTasksByOwnerController))
 
 router.get("/:taskId", validate({ params: taskParamsSchema }), asyncHandler(getTaskbyIdController));
 
