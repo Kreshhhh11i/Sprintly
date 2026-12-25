@@ -84,7 +84,7 @@ app.get("/test-error", (req, res, next) => {
 app.use("/api/v1/projects", projectRoutes);
 app.use("/api/v1/projects/:projectId/tasks", taskRoutes);
 app.use("/api/v1/auth", authRoutes);
-app.use("api/v1/tasks", alltasksRoute);
+app.use("/api/v1/tasks", alltasksRoute);
 app.use("/api/v1/dashboard", dashboardRoutes);
 
 
