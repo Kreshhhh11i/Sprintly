@@ -1,4 +1,4 @@
-import { createTeam } from "../repositories/Team.repo.js";
+import { createTeam, listTeamsByUser } from "../repositories/Team.repo.js";
 export const createTeamService = async (input, ownerId) => {
     const { name, description } = input;
 
@@ -8,5 +8,10 @@ export const createTeamService = async (input, ownerId) => {
         ownerId
     });
 
+    return result;
+};
+
+export const listTeamsByUserService = async (userId) => {
+    const result = await listTeamsByUser(userId);
     return result;
 };

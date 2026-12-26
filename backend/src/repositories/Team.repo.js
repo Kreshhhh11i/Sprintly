@@ -31,3 +31,16 @@ export const createTeam = async ({ name, description, ownerId }) => {
         client.release();
     }
 };
+
+export const listTeamsByUser = async (userId) => {
+    const result = await pool.query(
+        `SELECT t.*, tm.role
+         FROM team_members tm
+         JOIN teams t ON tm.team_id = t.id
+         WHERE tm.user_id = $1`
+        ,
+        [userId]
+    );
+
+    return result.rows;
+};

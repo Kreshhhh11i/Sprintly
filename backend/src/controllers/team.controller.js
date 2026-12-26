@@ -1,4 +1,4 @@
-import { createTeamService } from "../services/team.service.js";
+import { createTeamService, listTeamsByUserService } from "../services/team.service.js";
 
 export const createTeamController = async (req, res) => {
     const input = req.validated.body;
@@ -10,5 +10,17 @@ export const createTeamController = async (req, res) => {
         success: true,
         message: "Team created successfully",
         data: result
+    });
+};
+
+
+export const listTeamsByUserController = async (req, res) => {
+    const userId = req.user.id;
+
+    const teams = await listTeamsByUserService(userId);
+
+    return res.status(200).json({
+        success: true,
+        data: teams
     });
 };
