@@ -1,0 +1,33 @@
+import pool from "../config/db.js";
+
+export const createTeam = async ({ name, description, ownerId }) => {
+    const client = await pool.connect();
+
+    try {
+        await client.query("BEGIN");
+
+        const result = await client.query(
+            `INSERT INTO teams (name, description, owner_id)
+             VALUES ($1, $2, $3)
+             RETURNING *`,
+            [name, description, ownerId]
+        );
+
+        const team = result.rows[0];
+
+        await client.query(
+            `INSERT INTO team_members (team_id, user_id, role)
+             VALUES ($1, $2, $3)`,
+            [team.id, ownerId, "admin"]
+        );
+
+        await client.query("COMMIT");
+
+        return team;
+    } catch (error) {
+        await client.query("ROLLBACK");
+        throw error;
+    } finally {
+        client.release();
+    }
+};
