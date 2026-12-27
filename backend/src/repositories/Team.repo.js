@@ -44,3 +44,13 @@ export const listTeamsByUser = async (userId) => {
 
     return result.rows;
 };
+
+export const teamMemberCheck = async (teamId, userId) => {
+    const result = await pool.query(`SELECT * FROM team_members WHERE team_id = $1 AND user_id = $2`, [teamId, userId])
+    return result.rows[0];
+};
+
+export const findTeamById = async (teamId) => {
+    const result = await pool.query(`SELECT * FROM teams WHERE id = $1`, [teamId]);
+    return result.rows[0];
+};

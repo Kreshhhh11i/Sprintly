@@ -9,3 +9,7 @@ export const createTeamSchema = z.strictObject({
         .max(500, "Description must be at most 500 characters")
         .optional()
 });
+
+export const teamParamsSchema = z.object({
+    teamId: uuidSchema
+});
